@@ -1,0 +1,19 @@
+name: Eryx checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install runtime tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chezscheme ripgrep python3
+          sudo ln -s /usr/bin/scheme /usr/local/bin/chez
+      - name: Scheme and process recovery checks
+        run: make test-scheme test-recovery test-install
+      - name: Real terminal checks
+        run: script -q -e -c 'make test-terminal' /dev/null

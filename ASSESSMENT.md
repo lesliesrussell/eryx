@@ -1,6 +1,10 @@
 # Eryx: assessment of the current implementation
 
-Assessed December 7, 2026. This review reads the current code, reruns its suites,
+Historical assessment, December 7, 2026, before the authorized implementation.
+See [the implementation update](docs/IMPLEMENTATION.md) for resolved gaps and fresh
+verification. Findings below describe the assessed baseline.
+
+This review reads the current code, reruns its suites,
 refreshes existing benchmarks and probes specific semantic boundaries. No editor
 features or fixes were implemented during this assessment. The next-feature plan
 is in [HANDOFF.md](HANDOFF.md).

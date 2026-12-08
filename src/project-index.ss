@@ -119,12 +119,6 @@
                      (map (lambda (entry) (let ([location (cadr entry)]) (make-project-hit (location-path location)
                        (cons (location-document location) (location-text location)) (location-start location) (location-end location)))) matches))])))])
       (if (pair? name) (visit (car name)) (begin-prompt! "Project symbol: " visit names '()))))))
-(install-runtime-hook! 'project-index 'find-definition!
-  (lambda (base) (lambda (name)
-    (let* ([symbol (if (string? name) (string->symbol name) name)] [entry (assq symbol (all-definition-entries))]
-           [value (and (top-level-bound? symbol) (top-level-value symbol))])
-      (if (or (and entry (cadr entry)) (and (procedure? value) (procedure-source-location value))) (base name)
-          (project-find-symbol! (symbol->string symbol)))))))
 (install-runtime-hook! 'project-index 'cancel-development-workflows!
   (lambda (base) (lambda () (cancel-project-index!) (base))))
 (define (install-project-index-commands!)

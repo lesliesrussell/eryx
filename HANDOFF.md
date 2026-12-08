@@ -1,8 +1,9 @@
 # Eryx handoff: binding-aware rename and working inside Eryx
 
-Prepared December 7, 2026. This is proposed next work, not an implemented feature.
-The current request is to preserve this plan and assess the existing editor.
-Do not start implementing rename merely because this file exists.
+Prepared December 7, 2026; implementation authorized subsequently. The original
+plan below is preserved as acceptance context. The implementation and verification
+update is in [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md); remaining limits are
+recorded there and in [docs/RUNTIME.md](docs/RUNTIME.md).
 
 ## Objective and product constraints
 
@@ -131,7 +132,8 @@ Use `chez --script benchmarks/editor.ss 1000 10000` and
 `chez --script benchmarks/storage.ss` for comparisons. These exclude terminal I/O
 and do not establish end-to-end latency or peak resident memory.
 
-There are currently no tracked files and no commits in this Git repository.
+At the original handoff there were no tracked files or commits in this repository.
+The subsequently authorized baseline is commit `f57c06f`.
 Do not bulk-add the workspace: `.DS_Store`, `.omc/` and `manuscript.json*` are
 unrelated material. The existing beads tracker returned no ready or in-progress
 issues during this handoff. No issues were opened or tracker initialized. This

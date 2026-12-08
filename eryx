@@ -1,5 +1,13 @@
 #!/bin/sh
 set -eu
-ERYX_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ERYX_LAUNCHER=$0
+while [ -L "$ERYX_LAUNCHER" ]; do
+  ERYX_LINK=$(readlink "$ERYX_LAUNCHER")
+  case "$ERYX_LINK" in
+    /*) ERYX_LAUNCHER=$ERYX_LINK ;;
+    *) ERYX_LAUNCHER=$(dirname -- "$ERYX_LAUNCHER")/$ERYX_LINK ;;
+  esac
+done
+ERYX_ROOT=$(CDPATH= cd -- "$(dirname -- "$ERYX_LAUNCHER")" && pwd)
 export ERYX_ROOT
 exec chez --script "$ERYX_ROOT/src/main.ss" "$@"

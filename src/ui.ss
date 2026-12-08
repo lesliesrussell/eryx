@@ -240,7 +240,8 @@
                            (cond [(poll-terminal-size!) 'maintenance]
                                  [(char-ready?) (reader)]
                                  [(macro-work-ready?) (cons 'macro-event (next-macro-event!))]
-                                 [(or (and (top-level-bound? 'project-index-ready?) (project-index-ready?)) (live-change-ready?) (module-reload-work?) (project-check-running?)
+                                 [(or (and (top-level-bound? 'semantic-work-ready?) (semantic-work-ready?))
+                                      (and (top-level-bound? 'project-index-ready?) (project-index-ready?)) (live-change-ready?) (module-reload-work?) (project-check-running?)
                                       (and (top-level-bound? 'live-tests-ready?) (live-tests-ready?))
                                       (and (top-level-bound? 'extension-work-ready?) (extension-work-ready?))) 'workbench]
                                  [(>= (- now last-maintenance) 2)

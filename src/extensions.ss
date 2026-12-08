@@ -287,4 +287,6 @@
 (define (install-development-workflows!)
   (install-live-test-commands!) (install-project-replace-commands!) (install-git-commands!)
   (install-recovery-dashboard-commands!) (install-extension-commands!))
-(define (cancel-development-workflows!) (cancel-live-tests!) (cancel-extension-operation!))
+(define (cancel-development-workflows!)
+  (when (top-level-bound? 'cancel-semantic-project!) (cancel-semantic-project!))
+  (cancel-live-tests!) (cancel-extension-operation!))

@@ -134,5 +134,5 @@
               (when (top-level-bound? 'record-ui-inspection!)
                 (record-ui-inspection! window (if (< (- x (cadr rectangle)) (vector-ref view 1)) 'gutter 'source)))
               (when (and (top-level-bound? 'buffer-derived-mode?)
-                         (exists buffer-derived-mode? '(compilation grep directory completion inspection live-tests project-replace git-status git-diff recovery-dashboard extensions problems live-change theme-browser buffer-diff live-versions)))
+                         (exists buffer-derived-mode? '(compilation grep directory completion inspection live-tests project-replace git-status git-diff recovery-dashboard extensions problems live-change theme-browser buffer-diff live-versions rename)))
                 (handle-key! #\return)))))))))

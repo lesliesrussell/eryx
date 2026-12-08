@@ -1021,3 +1021,64 @@ selected customizations to reproduce it after restart. Locks pin local source,
 not the entire mutable Chez heap or arbitrary package side effects. No package
 sources are downloaded automatically. The digest helper uses Python's standard
 library, already required by asynchronous project jobs.
+
+## Binding-aware Scheme editing
+
+At an identifier, **C-c r** (`rename-binding`) asks for a new name and opens a
+read-only `*Rename*` preview. **x** applies the complete plan, **d** compares the
+reviewed file with its proposed text, **RET** visits the captured occurrence,
+**t** runs associated tests, and **u** safely undoes the applied batch. **M-?**
+finds resolved references. `project-find-references` remains the lexical search
+command. Local definition lookup and completion use the same scope model.
+
+Rename distinguishes procedure/rest arguments, internal definitions, parallel and
+sequential lets, recursive lets, named lets, multiple-value bindings, assignments,
+shadowing and capture. It preserves comments, strings and quoted data, and follows
+unquotes through nested quasiquotes. It links project libraries through `only`,
+`except`, `prefix`, `rename`, reexports and explicit public aliases. An internal
+rename preserves an explicit public alias; a bare export propagates through
+importing prefixes and selectors. Rename a defining library binding or an explicit
+local import alias; imports without a local alias declaration cannot be renamed
+at the importing reference.
+
+The analyzer does not expand user macros or evaluate source. Macro-generated
+bindings, transformer scopes, non-run import phases, unavailable/ambiguous
+libraries and uncertain forms are refused where they affect a rename. Script
+files share a global only when its declaration is unique. This is a supported
+binding subset, not general hygienic Scheme refactoring. Quoted command names,
+test associations and other configuration metadata remain unchanged for review.
+
+Project analysis runs in cancellable Scheme slices. Applying rechecks every
+reviewed input, including disk and unsaved buffer contents. Required edits are
+indivisible: one undo group per affected buffer, with whole-plan preflight and
+rollback on an intermediate failure. Unopened affected files become unsaved
+buffers. Later edits cause batch undo to refuse rather than overwrite them.
+
+Source edits do **not** evaluate or save source. Automatic associated tests after
+apply exercise the **existing live image**. Explicitly evaluate changed definitions
+and rerun tests to verify their new behavior. The rename review keeps focus while
+the automatic test report updates. See [the runtime contract](docs/RUNTIME.md) for
+canonical extension APIs, recovery behavior and blocking-I/O boundaries.
+
+## Installation, checks and license
+
+```sh
+make install PREFIX="$HOME/.local"
+make uninstall PREFIX="$HOME/.local"
+make test
+```
+
+The installer copies an isolated source tree into `PREFIX/lib/eryx` and links
+`PREFIX/bin/eryx`. Add that bin directory to PATH. Existing destinations are
+refused; uninstall verifies the installation marker and launcher before removing
+the managed tree. Runtime dependencies must already be available on PATH.
+
+Local verification uses **Chez Scheme 10.4.1 on macOS arm64**, including a real
+controlling pseudo-terminal. CI is configured for Ubuntu with distribution Chez,
+ripgrep and Python 3; that remote job has not yet been observed from this checkout.
+Other OS/terminal combinations are not claimed tested. Git and `diff` are required
+for their respective workbench features. `make test` includes Scheme, terminal,
+crash/concurrency and isolated install checks; no third-party test packages are
+required.
+
+Eryx is distributed under the [MIT license](LICENSE).

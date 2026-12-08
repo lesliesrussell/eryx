@@ -105,6 +105,7 @@
     (store-current-workspace!)
     (unless (string=? directory current-workspace-root)
       (cancel-project-index!)
+      (when (top-level-bound? 'cancel-semantic-project!) (cancel-semantic-project!))
       (let ([entry (assoc directory project-workspaces)])
         (if entry (install-workspace-state! (cdr entry)) (empty-workspace! directory))))
     (set! current-workspace-root directory) (set! selected-project-root directory) (set! last-project-root directory)

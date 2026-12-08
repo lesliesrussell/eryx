@@ -166,12 +166,14 @@
     (set! jump-history (cdr jump-history))
     (activate-document! (car target)) (move! (cdr target))))
 (define (find-definition! name)
-  (let* ([name (if (string? name) (string->symbol name) name)]
-         [entry (assq name (all-definition-entries))]
-         [value (and (top-level-bound? name) (top-level-value name))]
-         [location (or (and entry (cadr entry)) (and (procedure? value) (procedure-source-location value)))])
-    (unless location (error 'definition "No source definition found" name))
-    (visit-source! location)))
+  (unless (and (top-level-bound? 'semantic-find-definition!) (semantic-find-definition! name))
+    (let* ([name (if (string? name) (string->symbol name) name)]
+           [entry (assq name (all-definition-entries))]
+           [value (and (top-level-bound? name) (top-level-value name))]
+           [location (or (and entry (cadr entry)) (and (procedure? value) (procedure-source-location value)))])
+      (cond [location (visit-source! location)]
+            [(top-level-bound? 'project-find-symbol!) (project-find-symbol! (symbol->string name))]
+            [else (error 'definition "No source definition found" name)]))))
 (define (identifier-token-at-point)
   (or (find (lambda (token) (and (eq? (vector-ref token 2) 'atom)
                                  (<= (vector-ref token 0) cursor) (< cursor (vector-ref token 1)))) (tokens))

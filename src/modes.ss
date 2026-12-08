@@ -78,6 +78,7 @@
           [(string=? name "*Git Status*") 'git-status] [(string=? name "*Git Diff*") 'git-diff]
           [(string=? name "*Recovery Dashboard*") 'recovery-dashboard] [(string=? name "*Extensions*") 'extensions]
           [(string=? name "*Completions*") 'completion] [(string=? name "*Debugger*") 'debugger]
+          [(string=? name "*Rename*") 'rename]
           [(string=? name "*Buffer Diff*") 'buffer-diff] [(string=? name "*Live Versions*") 'live-versions]
           [(string=? name "*Themes*") 'theme-browser]
           [(string=? name "*Problems*") 'problems] [(string=? name "*Live Change*") 'live-change]
