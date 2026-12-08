@@ -33,8 +33,12 @@ Restart an older running Eryx once to load the new input loop and defaults.
 
 ## Compiled build
 
+`just` is the default task runner. Run `just` to list recipes. The Makefile is a
+compatibility interface that delegates to the same recipes, so both stay in
+parity; it also requires `just`.
+
 ```sh
-make build
+just build
 ./build/eryx
 ERYX_INIT=examples/init.ss ./build/eryx
 ```
@@ -46,16 +50,16 @@ commands and source-module reloading. Init files continue to load as Scheme
 source. `./eryx` remains the source-loading launcher.
 
 The compiled launcher checks the Chez version, machine type, source checksums
-and object checksums before startup. Run `make build` again after changing the
+and object checksums before startup. Run `just build` again after changing the
 editor's source files or upgrading Chez. In-memory live changes do not require a
 rebuild. Build artifacts belong to this checkout and local Chez installation;
 this is not a standalone executable or a bundled runtime. Chez, Python and
 optional tools such as ripgrep/language servers remain external dependencies.
-`make install` continues to install the source-loading edition.
+`just install` continues to install the source-loading edition.
 
-`make test-compiled` runs existing core, interaction, parity and everyday-init
+`just test-compiled` runs existing core, interaction, parity and everyday-init
 checks against compiled code, including live procedure rebinding.
-`make test-compiled-terminal` checks the compiled launcher, init, live commands
+`just test-compiled-terminal` checks the compiled launcher, init, live commands
 and stale-build refusal through a real terminal. Compilation uses Chez's
 [top-level script compilation](https://cisco.github.io/ChezScheme/csug/use.html),
 which retains the interactive top-level semantics required by Eryx.
@@ -642,7 +646,7 @@ very long individual lines remain expensive, and piece lookup is linear in
 the number of pieces. See [measured rendering results](benchmarks/README.md).
 
 ```sh
-make test
+just test
 ```
 
 Scheme tests cover editing, live evaluation, rollback, Eryx key sequences,
@@ -1101,12 +1105,13 @@ canonical extension APIs, recovery behavior and blocking-I/O boundaries.
 ## Installation, checks and license
 
 ```sh
-make install PREFIX="$HOME/.local"
-make uninstall PREFIX="$HOME/.local"
-make test
+just install "$HOME/.local"
+just uninstall "$HOME/.local"
+just test
 ```
 
-The installer copies an isolated source tree into `PREFIX/lib/eryx` and links
+The optional install/uninstall argument defaults to `$PREFIX`, or `~/.local`
+when unset. The installer copies an isolated source tree into `PREFIX/lib/eryx` and links
 `PREFIX/bin/eryx`. Add that bin directory to PATH. Existing destinations are
 refused; uninstall verifies the installation marker and launcher before removing
 the managed tree. Runtime dependencies must already be available on PATH.
@@ -1115,7 +1120,7 @@ Local verification uses **Chez Scheme 10.4.1 on macOS arm64**, including a real
 controlling pseudo-terminal. CI is configured for Ubuntu with distribution Chez,
 ripgrep and Python 3; that remote job has not yet been observed from this checkout.
 Other OS/terminal combinations are not claimed tested. Git and `diff` are required
-for their respective workbench features. `make test` includes Scheme, terminal,
+for their respective workbench features. `just test` includes Scheme, terminal,
 crash/concurrency and isolated install checks; no third-party test packages are
 required.
 
@@ -1133,6 +1138,6 @@ query-replace/regexp, window policies, mouse, recursive minibuffer, hooks/advice
 overlays/folding and local LSP commands. The [roadmap](docs/PARITY.md) tracks which
 capabilities are still partial or missing; full parity is an ongoing effort.
 
-`make test-protocol` runs framing and regexp worker tests. `make test-lsp-real`
+`just test-protocol` runs framing and regexp worker tests. `just test-lsp-real`
 optionally exercises an installed `clangd`; set `ERYX_TEST_CLANGD` to select its
-path. The normal `make test` does not require a language-server installation.
+path. The normal `just test` does not require a language-server installation.

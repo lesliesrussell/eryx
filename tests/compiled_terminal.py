@@ -29,5 +29,5 @@ with tempfile.TemporaryDirectory(prefix="eryx-compiled-ui-") as temporary:
     changed.write_text(changed.read_text() + "\n;; newer source\n")
     result = subprocess.run([str(bundle / "build/eryx"), "--no-init"], capture_output=True, text=True, timeout=10)
     assert result.returncode != 0 and "stale" in result.stderr, result.stderr
-    assert "make build" in result.stderr
+    assert "just build" in result.stderr
     print("Compiled launcher, everyday init, live command changes and stale-build refusal pass in the real terminal")

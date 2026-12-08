@@ -4,7 +4,7 @@
   (call-with-port (open-file-input-port path) (lambda (port)
     (source-file-descriptor-checksum (make-source-file-descriptor path port)))))
 (guard (condition [else
-  (display "Eryx compiled build is missing, stale or incompatible; run make build (or use ./eryx for source loading).\n" (current-error-port))
+  (display "Eryx compiled build is missing, stale or incompatible; run just build (or use ./eryx for source loading).\n" (current-error-port))
   (exit 1)])
   (let ([manifest (call-with-input-file (string-append root "/build/manifest.scm")
                     (lambda (port) (let ([data (read port)])

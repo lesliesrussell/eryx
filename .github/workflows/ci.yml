@@ -8,12 +8,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: extractions/setup-just@v4
+        with:
+          just-version: '1.59.0'
       - name: Install runtime tools
         run: |
           sudo apt-get update
           sudo apt-get install -y chezscheme ripgrep python3 clangd
           sudo ln -s /usr/bin/scheme /usr/local/bin/chez
       - name: Scheme and process recovery checks
-        run: make test-scheme test-recovery test-install test-protocol test-lsp-real test-compiled
+        run: just test-scheme test-recovery test-install test-protocol test-lsp-real test-compiled
       - name: Real terminal checks
-        run: script -q -e -c 'make test-terminal test-compiled-terminal' /dev/null
+        run: script -q -e -c 'just test-terminal test-compiled-terminal' /dev/null
