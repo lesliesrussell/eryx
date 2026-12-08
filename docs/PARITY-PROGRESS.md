@@ -180,17 +180,58 @@ reject stale work. UTF-8/UTF-16/UTF-32 positions are converted explicitly; posit
 splitting encoded characters are refused. Diagnostics/tokens/hints use overlays;
 stale server decorations expire on edits rather than remaining authoritative.
 
+## Reviewed directory operations
+
+Directory buffers support `m`/`u` to mark/unmark, `U` to clear marks, `C` to copy,
+`R` to rename, `D` to delete and `M` for octal permissions. Operations use marked
+entries, falling back to the entry at point. Marks remain visible after refresh.
+Each action first creates a normal read-only `*File Operations*` review buffer;
+`x` applies, `u` undoes and `r` recovers an interrupted journal. No source buffer
+is saved. Refresh directory listings with `g` after a batch.
+
+Scanning and mutation run in a supervised Python worker. Chez owns commands,
+marks, policy, review buffers and file-entry-point guards. Source content and
+identity are checked before mutation; destinations must be absent and publication
+uses the platform's exclusive rename primitive. Failed batches attempt rollback.
+Undo/recovery refuse externally changed targets or newly occupied source names.
+Deletion moves entries into the private journal directory; copy undo retains the
+created copy there. No purge or permanent-delete command is provided.
+
+Use `cancel-file-operation` to request cancellation, `show-file-operation` to
+return to the result, and `load-file-operation-journal` to inspect a retained
+`plan.json` after restart. Cancellation can require explicit recovery: process
+termination may interrupt rollback. The journal describes each operation and
+reverse-operation intent; it does not make an entire batch atomic against
+unrelated external writers or promise power-loss durability of source data.
+
+Current limits: source, destination and journal must share a filesystem. Up to
+1,000 selected sources, 50,000 nodes and 2 GiB scanned per tree. Special nodes
+are refused. Permission changes retain owner read access and directory traversal
+so snapshot verification and undo remain possible. Rename/delete and their restoration require affected file buffers
+to be killed first, including buffers in stored workspaces. Copy accepts a
+visiting source; its destination must be unvisited before apply/undo. Active or
+stored project roots cannot be moved/deleted. Busy paths are guarded against
+open/save/save-as/revert through editor commands. Direct Scheme filesystem calls
+and external programs remain under the caller's control. Journal discovery,
+space reclamation, cross-filesystem work, visiting-buffer retargeting and
+editable directory listings remain open.
+
 ## Evidence and remaining work
 
 Focused suites currently cover **123 parity**, **45 language-server**, and **10
 asynchronous regexp** checks, plus Python framing/regexp tests. Existing Scheme,
 PTY, crash/concurrency and install suites have been rerun during implementation;
-this checkpoint passed **1,588 Scheme checks**, eight Python protocol/regexp tests,
+the earlier checkpoint passed **1,588 Scheme checks**, eight Python protocol/regexp tests,
 real clangd integration and isolated install checks. The full existing terminal,
 focused parity/rename terminal and crash/concurrency suites passed. Remote Ubuntu
 CI has not been observed from this checkout. A real
 locally installed clangd passed initialization, synchronization, definition and
 hover checks. This is one real server, not a server compatibility matrix.
+
+Directory operations add **13 Scheme** and **13 Python filesystem** checks. The
+combined Scheme total is **1,601**; the Python protocol/regexp/filesystem total
+is **21**. A separate real-terminal test covers marking, copy preview, apply and
+undo using disposable files.
 
 The new PTY workflow exercises goto/mark, rectangle undo, query replace,
 narrow/widen and layout history through actual keys. The full existing terminal
@@ -199,7 +240,7 @@ the new register prefix was reproduced and fixed by retaining the canonical
 prefix dispatch while allowing deeper scoped bindings.
 
 Still open: graphical frames/display backend, remaining UI surfaces, complete
-motion/editing conformance, directory bulk editing, interactive merge, indirect
+motion/editing conformance, remaining directory workflows, interactive merge, indirect
 buffers, richer macros/snippets/abbreviations, general syntax/language modes,
 spelling/tables/markup/help, advanced debugging, package archives and the remaining
 LSP features. No feature count or check count is a compatibility percentage.

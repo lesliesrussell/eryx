@@ -9,13 +9,14 @@
   (let* ([path (absolute-path path)] [names (sort string<? (filter (lambda (name) (not (string-ends? ".eryx-lock" name))) (directory-list path)))]
          [entries (map (lambda (name) (string-append path (if (string=? path "/") "" "/") name)) names)]
          [name (string-append "*Directory: " path "*")]
-         [text (string-append "Directory: " (safe-text path) "\nRET opens; ^ parent; g refreshes; + makes directory; f finds file; q dismisses.\n"
+         [text (string-append "Directory: " (safe-text path) "\nRET opens; m/u marks/unmarks; U clears; C copies; R renames; D deletes; M permissions; g refreshes; ^ parent; + mkdir; f find; q dismisses.\n"
                  (apply string-append (map (lambda (name entry)
-                   (format "~a ~a\n" (if (file-directory? entry) "d" " ") (safe-text name))) names entries)))])
+                   (format "  ~a ~a\n" (if (file-directory? entry) "d" " ") (safe-text name))) names entries)))])
     (unless (file-directory? path) (error 'directory "Not a directory" path))
     (show-text-buffer! name text)
     (hashtable-set! directory-buffers active-document path)
     (hashtable-set! directory-entries active-document (list->vector entries))
+    (when (top-level-bound? 'directory-refresh-marks!) (directory-refresh-marks!))
     (set! last-project-root (directory-root path))
     (move! (+ 1 (or (string-find text "\n" (+ 1 (or (string-find text "\n" 0) 0))) 0)))))
 (define (directory-entry-at-point)

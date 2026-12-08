@@ -3,6 +3,7 @@
 test: test-scheme test-terminal test-recovery test-install test-protocol
 
 test-scheme:
+	chez --script tests/directory_operations.ss
 	chez --script tests/regexp.ss
 	chez --script tests/lsp.ss
 	chez --script tests/parity.ss
@@ -24,6 +25,7 @@ test-terminal:
 	python3 tests/terminal.py
 	python3 tests/rename_terminal.py
 	python3 tests/parity_terminal.py
+	python3 tests/directory_terminal.py
 
 test-recovery:
 	python3 tests/resilience.py
@@ -43,6 +45,7 @@ test-install:
 test-protocol:
 	python3 tests/lsp_transport.py
 	python3 tests/text_regexp.py
+	python3 tests/file_operations.py
 
 test-lsp-real:
 	chez --script tests/lsp_real.ss

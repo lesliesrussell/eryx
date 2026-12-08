@@ -248,7 +248,8 @@
                            (cond [(poll-terminal-size!) 'maintenance]
                                  [(char-ready?) (reader)]
                                  [(macro-work-ready?) (cons 'macro-event (next-macro-event!))]
-                                 [(or (and (top-level-bound? 'regexp-work-ready?) (regexp-work-ready?))
+                                 [(or (and (top-level-bound? 'directory-operation-ready?) (directory-operation-ready?))
+                                      (and (top-level-bound? 'regexp-work-ready?) (regexp-work-ready?))
                                       (and (top-level-bound? 'lsp-work-ready?) (lsp-work-ready?))
                                       (and (top-level-bound? 'semantic-work-ready?) (semantic-work-ready?))
                                       (and (top-level-bound? 'project-index-ready?) (project-index-ready?)) (live-change-ready?) (module-reload-work?) (project-check-running?)
