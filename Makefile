@@ -51,3 +51,13 @@ test-protocol:
 
 test-lsp-real:
 	chez --script tests/lsp_real.ss
+
+.PHONY: build test-compiled test-compiled-terminal
+build:
+	python3 scripts/build.py
+
+test-compiled: build
+	python3 tests/compiled.py
+
+test-compiled-terminal: build
+	python3 tests/compiled_terminal.py

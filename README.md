@@ -31,6 +31,35 @@ by the key also works. For example, Escape then `x` enters `M-x`.
 
 Restart an older running Eryx once to load the new input loop and defaults.
 
+## Compiled build
+
+```sh
+make build
+./build/eryx
+ERYX_INIT=examples/init.ss ./build/eryx
+```
+
+This compiles all editor modules and the startup script into Chez native-code
+objects at optimization level 2, keeping runtime checks and inspector/source
+information. The compiled editor retains live Scheme evaluation, mutable
+commands and source-module reloading. Init files continue to load as Scheme
+source. `./eryx` remains the source-loading launcher.
+
+The compiled launcher checks the Chez version, machine type, source checksums
+and object checksums before startup. Run `make build` again after changing the
+editor's source files or upgrading Chez. In-memory live changes do not require a
+rebuild. Build artifacts belong to this checkout and local Chez installation;
+this is not a standalone executable or a bundled runtime. Chez, Python and
+optional tools such as ripgrep/language servers remain external dependencies.
+`make install` continues to install the source-loading edition.
+
+`make test-compiled` runs existing core, interaction, parity and everyday-init
+checks against compiled code, including live procedure rebinding.
+`make test-compiled-terminal` checks the compiled launcher, init, live commands
+and stale-build refusal through a real terminal. Compilation uses Chez's
+[top-level script compilation](https://cisco.github.io/ChezScheme/csug/use.html),
+which retains the interactive top-level semantics required by Eryx.
+
 ## Gutter and line numbers
 
 Source buffers show an absolute line number gutter by default. Auxiliary
