@@ -369,11 +369,11 @@
       (list "backward-delete-char" "Delete preceding characters." (lambda () (parameterize ([edit-kind 'backspace]) (repeat-motion! backspace! delete!))))
       (list "newline" "Insert newlines with Scheme indentation." (lambda () (with-edit-group! (lambda () (do ([i 0 (+ i 1)]) [(= i (max 0 (prefix-numeric-value)))] (newline-and-indent!))))))
       (list "kill-line" "Kill through the end of the line; consecutive kills append." kill-line!)
-      (list "kill-region" "Kill the active region." kill-region!)
-      (list "kill-ring-save" "Copy the region to the kill ring." copy-region-as-kill!)
+      (list "kill-region" "Kill the active region." (lambda () (kill-region!)))
+      (list "kill-ring-save" "Copy the region to the kill ring." (lambda () (copy-region-as-kill!)))
       (list "kill-word" "Kill following words." (lambda () (kill-word! 1)))
       (list "backward-kill-word" "Kill preceding words." (lambda () (kill-word! -1)))
-      (list "yank" "Insert a kill-ring entry, or the system clipboard." yank!)
+      (list "yank" "Insert a kill-ring entry, or the system clipboard." (lambda () (yank!)))
       (list "yank-pop" "Replace the last yank with another kill-ring entry." yank-pop!)
       (list "mark-whole-buffer" "Set the region to the whole buffer." (lambda () (set! selection-anchor (string-length buffer)) (move! 0)))
       (list "set-mark-command" "Set the mark at point." set-mark!)
@@ -385,9 +385,9 @@
       (list "repl" "Select the shared Chez Scheme REPL buffer." (lambda () (run-scheme!)))
       (list "command-palette" "Read an extended command with M-x." read-extended-command!)
       (list "help" "Display the current key bindings." describe-bindings!)
-      (list "copy" "Save the region in the kill ring." copy-region-as-kill!)
-      (list "cut" "Kill the region." kill-region!)
-      (list "paste" "Yank from the kill ring or system clipboard." yank!)
+      (list "copy" "Save the region in the kill ring." (lambda () (copy-region-as-kill!)))
+      (list "cut" "Kill the region." (lambda () (kill-region!)))
+      (list "paste" "Yank from the kill ring or system clipboard." (lambda () (yank!)))
       (list "view-echo-area-messages" "Visit the complete echo-area history." (lambda () (show-messages!)))
       (list "describe-mode" "Describe the current buffer mode."
             (lambda () (popup-text! "*Help*"
@@ -410,9 +410,8 @@
       (list "help-for-help" "Show key binding help." describe-bindings!)
       (list "split-window-vertically" "Split the selected window below." (lambda () (split-window! 'below)))
       (list "split-window-horizontally" "Split the selected window to the right." (lambda () (split-window! 'right)))
-      (list "recenter-top-bottom" "Recenter the selected window."
-            (lambda () (let ([height (list-ref (assq selected-window (window-rectangles)) 4)])
-                         (set! scroll-row (max 0 (- (cursor-row) (quotient (max 1 (- height 1)) 2)))))))
+      (list "recenter-top-bottom" "Cycle point through the middle, top and bottom of the selected window."
+            (lambda () (recenter-top-bottom!)))
       (list "save-buffers-kill-terminal" "Offer to save modified files, then exit retaining the session." (lambda () (save-file-buffers! #t)))))
   (for-each
     (lambda (alias)

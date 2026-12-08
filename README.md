@@ -244,6 +244,12 @@ bypasses it, and `M-x reload-init` evaluates it again.
 ERYX_INIT=examples/init.ss ./eryx
 ```
 
+[The everyday init](examples/init.ss) includes a readable dark theme, relative
+line numbers, a gutter, prose wrapping, per-buffer defaults, TODO markers, a
+personal `C-c` prefix and explicit local LSP commands. `C-c h` opens its key
+guide. It is safe to reload: named registrations replace themselves. See the
+[setup notes](examples/README.md) to install and customize it.
+
 ```scheme
 (register-command! "insert-greeting" "Insert my greeting."
   (lambda () (insert! "; Hello from Eryx!\n")))

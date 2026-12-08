@@ -27,7 +27,7 @@
         styles)))))
 (define (highlight-ranges)
   (filter-map (lambda (item) (and (car item) (list (caar item) (cdar item) (cdr item))))
-    (list (cons (selection-range) (theme-style 'selection))
+    (list (cons (and (not (and (top-level-bound? 'rectangle-mark-active?) (rectangle-mark-active?))) (selection-range)) (theme-style 'selection))
           (cons search-highlight (theme-style 'search))
           (cons evaluation-highlight (theme-style 'selection))
           (cons (and diagnostic-highlight
@@ -54,21 +54,39 @@
             (let ([line (car lines)])
               (loop (cdr lines) (+ offset 1 (string-length line))
                     (cons (vector line offset (display-clusters line)) result))))))))
-(define (styled-source-line entry horizontal styles ranges pair)
-  (let* ([out (open-output-string)] [last-style #f]
+(define (styled-source-line entry horizontal styles ranges pair . rectangle)
+  (let* ([out (open-output-string)] [last-style #f] [bounds (and (pair? rectangle) (car rectangle))]
+         [limit (+ horizontal (viewport-width))] [total 0]
          [styles (or styles (let ([local (line-base-styles entry)])
                               (lambda (position) (vector-ref local (- position (vector-ref entry 1))))))])
+    (define (emit! text style)
+      (unless (equal? style last-style) (display style out) (set! last-style style))
+      (display text out))
     (for-each
       (lambda (cluster)
         (let* ([start (vector-ref cluster 4)] [end (+ start (vector-ref cluster 3))]
-               [left (max start horizontal)] [right (min end (+ horizontal (viewport-width)))])
+               [left (max start horizontal)] [right (min end limit)]
+               [style (if (and (> (vector-length cluster) 5) (vector-ref cluster 5)) (theme-style (vector-ref cluster 5))
+                          (style-at (+ (vector-ref entry 1) (vector-ref cluster 0)) styles ranges pair))])
+          (set! total (max total end))
           (when (< left right)
-            (let ([style (if (and (> (vector-length cluster) 5) (vector-ref cluster 5)) (theme-style (vector-ref cluster 5))
-                  (style-at (+ (vector-ref entry 1) (vector-ref cluster 0)) styles ranges pair))])
-              (unless (equal? style last-style) (display style out) (set! last-style style))
-              (display (if (and (= left start) (= right end)) (vector-ref cluster 2)
-                           (make-string (- right left) #\space)) out)))))
+            (let* ([selected-left (and bounds (max left (car bounds)))]
+                   [selected-right (and bounds (min right (cdr bounds)))]
+                   [whole? (and (= left start) (= right end))])
+              (if (and bounds (< selected-left selected-right))
+                  (begin
+                    (when (< left selected-left) (emit! (make-string (- selected-left left) #\space) style))
+                    (emit! (if (and whole? (= selected-left start) (= selected-right end)) (vector-ref cluster 2)
+                               (make-string (- selected-right selected-left) #\space)) (theme-style 'selection))
+                    (when (< selected-right right) (emit! (make-string (- right selected-right) #\space) style)))
+                  (emit! (if whole? (vector-ref cluster 2) (make-string (- right left) #\space)) style))))))
       (line-entry-clusters entry))
+    ;; Short lines still show the rectangle's virtual columns without editing text.
+    (when bounds
+      (let ([left (max total horizontal (car bounds))] [right (min limit (cdr bounds))])
+        (when (< left right)
+          (when (> left (max total horizontal)) (emit! (make-string (- left (max total horizontal)) #\space) (theme-style 'default)))
+          (emit! (make-string (- right left) #\space) (theme-style 'selection)))))
     (display "\x1b;[0m" out)
     (get-output-string out)))
 (define (wrapped-output width)

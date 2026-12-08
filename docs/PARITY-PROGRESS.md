@@ -56,7 +56,13 @@ C-x r k/y/o/c/t kill/yank/open/clear/string rectangles. `copy-rectangle-as-kill`
 and `delete-rectangle` are also available. Rectangle operations work in display
 columns, expand tabs on edited rows and pad short rows when needed. A boundary
 that splits a wide glyph refuses the entire edit before mutation. Rectangle
-numbering and a distinct rectangular-selection mode are still missing.
+numbering is still missing. `C-x Space` / `rectangle-mark-mode` enables a
+buffer-local `[Rect]` mode with visible column selection, including virtual
+padding on short rows. `C-w` and `M-w` kill/copy rectangles, and `C-y` preserves
+the shape of those kill-ring entries. Ordinary rectangle commands finish the
+selection; `C-g` cancels it. Typing a single-line string replaces every selected
+row as one edit; multiline replacements refuse before mutation. Rectangle
+entries currently do not support `yank-pop`.
 
 `narrow-to-region`, `narrow-to-defun` and `widen` retain absolute source positions
 while hiding excluded text and fencing ordinary motion, search, edits and undo.
@@ -218,7 +224,7 @@ editable directory listings remain open.
 
 ## Evidence and remaining work
 
-Focused suites currently cover **123 parity**, **45 language-server**, and **10
+Focused suites currently cover **139 parity**, **45 language-server**, and **10
 asynchronous regexp** checks, plus Python framing/regexp tests. Existing Scheme,
 PTY, crash/concurrency and install suites have been rerun during implementation;
 the earlier checkpoint passed **1,588 Scheme checks**, eight Python protocol/regexp tests,
@@ -229,9 +235,18 @@ locally installed clangd passed initialization, synchronization, definition and
 hover checks. This is one real server, not a server compatibility matrix.
 
 Directory operations add **13 Scheme** and **13 Python filesystem** checks. The
-combined Scheme total is **1,601**; the Python protocol/regexp/filesystem total
+combined Scheme total was **1,601** before the recenter, rectangle mark and
+everyday init additions; the current total is **1,643**; the Python protocol/regexp/filesystem total
 is **21**. A separate real-terminal test covers marking, copy preview, apply and
 undo using disposable files.
+
+The everyday [init example](../examples/init.ss) has 15 startup-evaluator checks
+covering reload idempotence, existing/new buffer defaults, unchanged source,
+explicit cleanup/undo and no automatic process startup. A real terminal workflow
+also verifies startup, personal keys, reload and edit-init. The rectangle/recenter
+PTY workflow exercises `C-x Space`, `C-w`, shaped `C-y`, cancellation and repeated
+`C-l` through middle/top/bottom. Rectangle highlighting includes virtual padding;
+normal editing suites continue to cover linear selection.
 
 The new PTY workflow exercises goto/mark, rectangle undo, query replace,
 narrow/widen and layout history through actual keys. The full existing terminal

@@ -233,3 +233,40 @@
       (down . "completion-next-candidate") (up . "completion-previous-candidate"))))
 (define (install-custom-editor-commands!)
   (install-mode-commands!) (install-customization-commands!) (install-editor-inspection-commands!) (install-polish-commands!))
+
+;; Recenter in display rows so wrapping, folds and narrowing share the renderer's
+;; geometry. A different command, point, buffer or window starts a fresh cycle.
+(define-state recenter-cycle #f)
+(define (recenter-top-bottom!)
+  (ensure-windows!)
+  (let* ([rectangle (assq selected-window (window-rectangles))]
+         [width (list-ref rectangle 3)] [body (max 1 (- (list-ref rectangle 4) 1))]
+         [view (window-source-view selected-window active-document width body #t)]
+         [screen (hashtable-ref window-screen-rows selected-window #f)]
+         [content-width (max 1 (- width (vector-ref screen 1)))]
+         [entries (document-layout)] [row (cursor-row)]
+         [wrap? (or (buffer-local-value 'wrap-lines? active-document wrap-lines?)
+                    (eq? (buffer-local-value 'line-number-mode active-document line-number-mode) 'visual))]
+         [starts (lambda (r) (if wrap? (wrap-starts (vector-ref entries r) content-width) '(0)))]
+         [segment (let loop ([rest (cdr (starts row))] [n 0])
+                    (if (and (pair? rest) (<= (car rest) (vector-ref view 2))) (loop (cdr rest) (+ n 1)) n))]
+         [argument (current-prefix-argument)]
+         [stage (if (and (not argument) (equal? last-command "recenter-top-bottom") recenter-cycle
+                        (eq? selected-window (vector-ref recenter-cycle 0))
+                        (eq? active-document (vector-ref recenter-cycle 1)) (= cursor (vector-ref recenter-cycle 2))
+                        (= width (vector-ref recenter-cycle 4)) (= body (vector-ref recenter-cycle 5)))
+                    (modulo (+ (vector-ref recenter-cycle 3) 1) 3) 0)]
+         [offset (if argument (max 0 (min (- body 1) (if (< argument 0) (+ body argument) argument)))
+                     (case stage [(0) (quotient body 2)] [(1) 0] [else (- body 1)]))]
+         [first (line-index-row entries (point-min))])
+    (set! recenter-cycle (and (not argument) (vector selected-window active-document cursor stage width body)))
+    (let loop ([r row] [sub segment] [remaining offset])
+      (cond [(or (= remaining 0) (and (= r first) (= sub 0)))
+             (set! scroll-row r) (editor-window-start-set! selected-window r)
+             (hashtable-set! window-wrap-offsets selected-window sub)]
+            [(> sub 0) (loop r (- sub 1) (- remaining 1))]
+            [else
+             (let previous ([r (- r 1)])
+               (if (and (> r first) (not (display-row-visible? (vector-ref entries r))))
+                   (previous (- r 1))
+                   (loop r (- (length (starts r)) 1) (- remaining 1))))]))))

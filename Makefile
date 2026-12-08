@@ -3,6 +3,7 @@
 test: test-scheme test-terminal test-recovery test-install test-protocol
 
 test-scheme:
+	chez --script tests/everyday_init.ss
 	chez --script tests/directory_operations.ss
 	chez --script tests/regexp.ss
 	chez --script tests/lsp.ss
@@ -26,6 +27,7 @@ test-terminal:
 	python3 tests/rename_terminal.py
 	python3 tests/parity_terminal.py
 	python3 tests/directory_terminal.py
+	python3 tests/everyday_init_terminal.py
 
 test-recovery:
 	python3 tests/resilience.py

@@ -31,7 +31,7 @@
   (when (pair? edits) (apply-edit-batch! (list (make-edit-target active-document #f buffer #f #f edits)))))
 (define (copy-rectangle!)
   (let* ([spec (rectangle-spec)] [rows (rectangle-rows spec)])
-    (set! rectangle-kill-ring (rectangle-texts spec rows)) (set! selection-anchor #f)
+    (set! rectangle-kill-ring (rectangle-texts spec rows)) (finish-rectangle-mark!)
     (message! (format "Copied rectangle: ~a rows" (length rows)))))
 (define (edit-rectangle! operation . replacement)
   (let* ([spec (rectangle-spec)] [rows (rectangle-rows spec)] [left (vector-ref spec 2)] [right (vector-ref spec 3)]
@@ -48,7 +48,7 @@
              (list (vector-ref row 0) (vector-ref row 1) new))) rows)])
     (local-text-batch! edits)
     (when (eq? operation 'delete) (set! rectangle-kill-ring texts))
-    (set! selection-anchor #f)))
+    (finish-rectangle-mark!)))
 (define (yank-rectangle!)
   (unless (pair? rectangle-kill-ring) (error 'rectangle "No killed rectangle"))
   (let* ([start (line-start cursor)] [column (text-cell-width (substring buffer start cursor))] [original cursor]
@@ -62,7 +62,29 @@
                  (cons (car next) (string-append line "\n" (cdr next)))))))])
     (local-text-batch! (list (list start (car text) (cdr text))))
     (move! original) (push-mark! original #f)))
+(define (rectangle-mark-active?)
+  (and selection-anchor (memq 'rectangle-mark (enabled-minor-modes active-document)) #t))
+(define (finish-rectangle-mark!)
+  (when (memq 'rectangle-mark (enabled-minor-modes active-document))
+    (set-minor-mode! 'rectangle-mark #f active-document))
+  (set! selection-anchor #f))
+(define (rectangle-mark-mode!)
+  (let* ([argument (current-prefix-argument)]
+         [enabled? (if argument (> argument 0) (not (rectangle-mark-active?)))])
+    (if enabled?
+        (begin (unless selection-anchor (push-mark! cursor #t))
+               (set-minor-mode! 'rectangle-mark #t active-document)
+               (message! "Rectangle mark set; move point to select columns"))
+        (begin (set-minor-mode! 'rectangle-mark #f active-document) (message! "Rectangle mark mode disabled")))))
+(define (rectangle-line-bounds entry)
+  (and (rectangle-mark-active?)
+    (let ([spec (rectangle-spec)] [start (vector-ref entry 1)])
+      (and (<= (vector-ref spec 0) start (vector-ref spec 1))
+           (cons (vector-ref spec 2) (vector-ref spec 3))))))
 (define (install-rectangle-commands!)
+  (define-minor-mode! 'rectangle-mark "Rect" '() '())
+  (register-command! "rectangle-mark-mode" "Toggle a visible rectangular selection, with point and mark as opposite corners." rectangle-mark-mode!)
+  (bind-prefix-key! #\space "rectangle-mark-mode")
   (register-command! "copy-rectangle-as-kill" "Copy selected display columns, padding short rows." copy-rectangle!)
   (register-command! "kill-rectangle" "Kill selected display columns as an atomic edit." (lambda () (edit-rectangle! 'delete)))
   (register-command! "delete-rectangle" "Delete selected columns without changing the rectangle kill ring."
@@ -77,3 +99,40 @@
         (when (string-find text "\n" 0) (error 'rectangle "Use a single-line string")) (edit-rectangle! 'string text)) #f '()))))
   (register-command! "yank-rectangle" "Insert the rectangle kill ring at point's display column." yank-rectangle!))
 (set! workflow-workspace-names (unique-module-symbols (append workflow-workspace-names '(rectangle-kill-ring))))
+
+;; Ordinary region keys honor rectangle selection, and ordinary yank remembers
+;; the shape of entries copied/killed through those keys.
+(define-state rectangle-kill-entries (make-weak-eq-hashtable))
+(define (rectangle-region-to-kill! delete?)
+  (if delete? (edit-rectangle! 'delete) (copy-rectangle!))
+  (let ([text (apply string-append (let loop ([rows rectangle-kill-ring])
+                (if (null? rows) '() (cons (car rows) (if (null? (cdr rows)) '() (cons "\n" (loop (cdr rows))))))))])
+    (unless (string=? text "")
+      (kill-new! text #f #f)
+      (hashtable-set! rectangle-kill-entries (car kill-ring) rectangle-kill-ring))))
+(install-runtime-hook! 'rectangle-mark 'kill-region!
+  (lambda (base) (lambda () (if (rectangle-mark-active?) (rectangle-region-to-kill! #t) (base)))))
+(install-runtime-hook! 'rectangle-mark 'copy-region-as-kill!
+  (lambda (base) (lambda () (if (rectangle-mark-active?) (rectangle-region-to-kill! #f) (base)))))
+(install-runtime-hook! 'rectangle-mark 'yank!
+  (lambda (base) (lambda ()
+    (let* ([entry (and (pair? kill-ring) (list-ref kill-ring (modulo (max 0 (- (prefix-numeric-value) 1)) (length kill-ring))))]
+           [rows (and entry (hashtable-ref rectangle-kill-entries entry #f))]
+           [external (and rows clipboard-reader (clipboard-reader))])
+      (if (and rows (or (not external) (string=? external "") (string=? external clipboard-text)))
+          (let ([old rectangle-kill-ring])
+            (dynamic-wind (lambda () (set! rectangle-kill-ring rows))
+              (lambda () (finish-rectangle-mark!) (yank-rectangle!) (set! last-yank #f))
+              (lambda () (set! rectangle-kill-ring old))))
+          (let ([rectangular? (rectangle-mark-active?)])
+            (base) (when rectangular? (set! last-yank #f))))))))
+(install-runtime-hook! 'rectangle-mark 'insert!
+  (lambda (base) (lambda (text)
+    (if (rectangle-mark-active?)
+        (begin (when (string-find text "\n" 0) (error 'rectangle "Use a single-line rectangle replacement"))
+               (edit-rectangle! 'string text)) (base text)))))
+(for-each (lambda (name)
+  (install-runtime-hook! 'rectangle-mark name
+    (lambda (base) (lambda () (if (rectangle-mark-active?) (edit-rectangle! 'delete) (base)))))) '(backspace! delete!))
+(install-runtime-hook! 'rectangle-mark 'keyboard-quit!
+  (lambda (base) (lambda () (finish-rectangle-mark!) (base))))

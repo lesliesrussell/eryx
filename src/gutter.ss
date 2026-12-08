@@ -89,7 +89,8 @@
                           (if mode (string-append (make-string (max 0 (- digits (string-length number))) #\space) number) "")
                           (if (> margin 0) "│" ""))]
                  [text (parameterize ([viewport-width content-width])
-                         (styled-source-line entry (vector-ref visible 2) #f ranges pair))])
+                         (styled-source-line entry (vector-ref visible 2) #f ranges pair
+                           (and selected? (top-level-bound? 'rectangle-line-bounds) (rectangle-line-bounds entry))))])
             (vector-set! result index (string-append (theme-style 'gutter) label (theme-style 'default) text))))
         (reverse rows) (iota (length rows)))
       (hashtable-set! window-screen-rows window (vector (list->vector (reverse rows)) margin entries))

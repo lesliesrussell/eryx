@@ -82,7 +82,7 @@
       (hashtable-delete! display-analyses document))))
 (define (highlight-ranges)
   (filter-map (lambda (item) (and (car item) (list (caar item) (cdar item) (cdr item))))
-    (list (cons (selection-range) (theme-style 'selection)) (cons search-highlight (theme-style 'search))
+    (list (cons (and (not (and (top-level-bound? 'rectangle-mark-active?) (rectangle-mark-active?))) (selection-range)) (theme-style 'selection)) (cons search-highlight (theme-style 'search))
           (cons evaluation-highlight (theme-style 'selection))
           (cons (and diagnostic-highlight (eq? (location-document diagnostic-highlight) active-document)
                      (table-text=? (document-table active-document) (location-text diagnostic-highlight))
