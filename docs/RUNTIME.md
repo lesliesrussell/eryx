@@ -77,3 +77,24 @@ This is an explicit limitation of a shared native Chez image. Tests isolate edit
 state; they are not a security sandbox. Binding rollback restores eligible existing
 values and owned registrations; syntax, newly introduced names, object mutations,
 external effects and FFI cannot be generally undone.
+
+## Parity foundation additions
+
+`positions.ss` owns tracked markers; canonical document range/whole-text changes
+adjust them. `edit-batch.ss` snapshots marker positions during failure rollback.
+`restrictions.ss` keeps absolute accessible bounds, while `decorations.ss` owns
+source-range display metadata. Text, restrictions and decorations remain distinct;
+see [the implementation guide](PARITY-PROGRESS.md) for supported semantics.
+
+`lsp.ss` owns versioned requests, coordinate conversion and server lifecycle;
+`lsp-features.ss` adapts results to existing completion/source/edit buffers, and
+`lsp-decorations.ss` adapts diagnostic/token/hint/fold ranges. The Python framing
+supervisor performs nonblocking external stdio and bounded data conversion; server
+responses are read as data, never evaluated. The client follows the explicitly
+supported subset of the [LSP 3.17 specification](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/).
+
+`regexp.ss` uses a supervised background job for potentially expensive pattern
+matching. Its Python worker has source/match/time caps and an explicit regexp
+subset. Filesystem mailbox operations and project snapshot enumeration still
+cross synchronous local filesystem boundaries. Neither this transport nor Chez
+fuel makes arbitrary user FFI/I/O preemptible.

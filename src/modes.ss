@@ -163,6 +163,7 @@
                 [(project) (list #\x18 #\p)] [(project-goto) '(meta-g)] [else '()])]))
 (define (scoped-key! key)
   (and (or (char? key) (symbol? key)) (not (eqv? key #\x07))
+       (not (and prefix-pending? (eqv? key #\x08)))
        (not (or (eq? prefix-pending? 'describe-key)
                 (and (pair? prefix-pending?) (eq? (car prefix-pending?) 'describe))))
     (let* ([sequence (append (pending-key-sequence) (list key))] [entries (scoped-key-bindings active-document)]
@@ -171,6 +172,7 @@
            [custom-prefix? (and (pair? prefix-pending?) (eq? (car prefix-pending?) 'mode))])
       (cond [entry (set! prefix-pending? #f)
                    (if (cdr entry) (dispatch-scoped-command! (cdr entry)) (begin (set! universal-argument #f) (message! "Key is disabled in this buffer"))) #t]
+            [(and longer (member sequence '((#\x18) (#\x08) (#\x03) (#\x18 #\p) (meta-g)))) #f]
             [longer (set! prefix-pending? (cons 'mode sequence)) (message! (string-append (key-sequence-label sequence) "-")) #t]
             [custom-prefix?
              (let ([entry (assoc sequence (effective-key-bindings active-document))])
@@ -281,8 +283,10 @@
   (if (string=? name "universal-argument") (argument-key! #\x15) (run-eryx-command! name)))
 (define-state builtin-mode-defaults
   (map (lambda (entry) (cons (car entry) (vector-copy (cdr entry)))) editor-modes))
+(define-state builtin-key-overrides '())
+(define-state builtin-minor-mode-defaults '())
 (define (reset-mode-customizations!)
-  (set! global-key-overrides '()) (hashtable-clear! document-local-keys)
+  (set! global-key-overrides builtin-key-overrides) (hashtable-clear! document-local-keys)
   (hashtable-clear! document-mode-overrides)
   (set! configured-buffers '()) (hashtable-clear! applied-buffer-configurations)
   (for-each (lambda (entry)
@@ -292,6 +296,9 @@
 (define (finalize-mode-defaults!)
   (unless mode-defaults-finalized?
     (set! builtin-mode-defaults (map (lambda (entry) (cons (car entry) (vector-copy (cdr entry)))) editor-modes))
+    (set! builtin-key-overrides global-key-overrides)
+    (when (top-level-bound? 'editor-minor-modes)
+      (set! builtin-minor-mode-defaults (map (lambda (entry) (cons (car entry) (vector-copy (cdr entry)))) editor-minor-modes)))
     (set! mode-defaults-finalized? #t)))
 
 (set! reload-registry-names

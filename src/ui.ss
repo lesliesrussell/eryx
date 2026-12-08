@@ -39,6 +39,7 @@
   (let ([range (find (lambda (range) (<= (car range) position (- (cadr range) 1))) ranges)])
     (cond [range (caddr range)]
           [(and pair (or (= position (car pair)) (= position (cdr pair)))) (theme-style 'match)]
+          [(and (top-level-bound? 'overlay-property-at) (overlay-property-at position 'face)) => theme-style]
           [else (if (procedure? styles) (styles position) (vector-ref styles position))])))
 (define (syntax-styles)
   (let ([styles (base-syntax-styles)] [ranges (highlight-ranges)] [pair (matching-delimiters)])
@@ -62,7 +63,8 @@
         (let* ([start (vector-ref cluster 4)] [end (+ start (vector-ref cluster 3))]
                [left (max start horizontal)] [right (min end (+ horizontal (viewport-width)))])
           (when (< left right)
-            (let ([style (style-at (+ (vector-ref entry 1) (vector-ref cluster 0)) styles ranges pair)])
+            (let ([style (if (and (> (vector-length cluster) 5) (vector-ref cluster 5)) (theme-style (vector-ref cluster 5))
+                  (style-at (+ (vector-ref entry 1) (vector-ref cluster 0)) styles ranges pair))])
               (unless (equal? style last-style) (display style out) (set! last-style style))
               (display (if (and (= left start) (= right end)) (vector-ref cluster 2)
                            (make-string (- right left) #\space)) out)))))
@@ -140,14 +142,16 @@
                                    [else 'ignored]))]
                           [else (loop (string-append sequence (string c)) (+ count 1))])))
                 (case next
-                  [(#\return) 'meta-return]
+                  [(#\return) 'meta-return] [(#\space) 'meta-space]
                   [(#\.) 'meta-dot] [(#\,) 'meta-comma] [(#\<) 'meta-less] [(#\>) 'meta-greater]
                   [(#\_) 'meta-redo] [(#\-) 'meta-minus] [(#\delete #\backspace) 'meta-backspace]
                   [(#\nul) 'control-meta-space] [(#\() 'meta-left-paren]
                   [(#\x18) 'control-meta-x] [(#\x06) 'control-meta-f]
                   [(#\x02) 'control-meta-b] [(#\x15) 'control-meta-u]
                   [(#\x07) 'emergency-reset]
-                           [else (cond [(or (not next) (eof-object? next)) 'escape] [(char? next) (string->symbol (string-append "meta-" (string next)))]
+                           [else (cond [(or (not next) (eof-object? next)) 'escape]
+                              [(and (char? next) (< 0 (char->integer next) 32)) (string->symbol (string-append "control-meta-" (string (integer->char (+ 96 (char->integer next))))))]
+                              [(char? next) (string->symbol (string-append "meta-" (string next)))]
                               [else 'ignored])]))) c))))
 (install-performance-backend!)
 (install-default-commands!)
@@ -182,6 +186,10 @@
       (set! default-help help-keymap) (set! default-scheme scheme-keymap)
       (set! prompt-handler handle-prompt-key!) (set! cancel cancel-prompt!) (set! cancel-job cancel-evaluation!))
     (define (restore!)
+      (when (top-level-bound? 'minibuffer-stack) (set! minibuffer-stack '()))
+      (when (top-level-bound? 'display-buffer-rules) (set! display-buffer-rules '()) (hashtable-clear! window-dedications))
+      (when (top-level-bound? 'editor-advice) (set! editor-advice '()))
+      (when (top-level-bound? 'editor-overlays) (set! editor-overlays '()))
       (when (top-level-bound? 'cancel-development-workflows!) (cancel-development-workflows!))
       (when (top-level-bound? 'reset-editor-components!) (reset-editor-components!))
       (when (top-level-bound? 'reset-mode-customizations!) (reset-mode-customizations!))
@@ -217,14 +225,14 @@
             (if (disk-changed?)
                 (unless (equal? warned-path filename)
                   (set! warned-path filename)
-                  (set! status "File changed on disk. Save blocked; reload-file or save-as to resolve."))
+                  (set! status "File changed on disk. Save blocked; revert-buffer or save-as to resolve."))
                 (set! warned-path #f))))
         (terminal-size!)
         (set! previous-frame #f)
         (dynamic-wind
           (lambda ()
             (unless (= 0 (system "stty raw -echo < /dev/tty")) (error 'eryx "Cannot enter raw mode"))
-            (display "\x1b;[?1049h\x1b;[?2004h\x1b;[?1000h\x1b;[?1006h"))
+            (display "\x1b;[?1049h\x1b;[?2004h\x1b;[?1000h\x1b;[?1002h\x1b;[?1006h"))
           (lambda ()
             (let loop ()
               (when running?
@@ -240,7 +248,9 @@
                            (cond [(poll-terminal-size!) 'maintenance]
                                  [(char-ready?) (reader)]
                                  [(macro-work-ready?) (cons 'macro-event (next-macro-event!))]
-                                 [(or (and (top-level-bound? 'semantic-work-ready?) (semantic-work-ready?))
+                                 [(or (and (top-level-bound? 'regexp-work-ready?) (regexp-work-ready?))
+                                      (and (top-level-bound? 'lsp-work-ready?) (lsp-work-ready?))
+                                      (and (top-level-bound? 'semantic-work-ready?) (semantic-work-ready?))
                                       (and (top-level-bound? 'project-index-ready?) (project-index-ready?)) (live-change-ready?) (module-reload-work?) (project-check-running?)
                                       (and (top-level-bound? 'live-tests-ready?) (live-tests-ready?))
                                       (and (top-level-bound? 'extension-work-ready?) (extension-work-ready?))) 'workbench]
@@ -264,8 +274,9 @@
                       (lambda () (set! macro-dispatching? #f)))))
                 (loop))))
           (lambda ()
+            (when (top-level-bound? 'language-servers) (for-each lsp-stop! language-servers))
             (if (top-level-bound? 'cancel-all-workspace-jobs!) (cancel-all-workspace-jobs!)
                 (when (top-level-bound? 'cancel-project-jobs!) (cancel-project-jobs!)))
-            (display "\x1b;[0m\x1b;[?25h\x1b;[?1000l\x1b;[?1006l\x1b;[?2004l\x1b;[?1049l")
+            (display "\x1b;[0m\x1b;[?25h\x1b;[?1000l\x1b;[?1002l\x1b;[?1006l\x1b;[?2004l\x1b;[?1049l")
             (flush-output-port)
             (system (string-append "stty " settings " < /dev/tty"))))))))

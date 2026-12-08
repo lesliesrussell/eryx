@@ -41,6 +41,7 @@
   (guard (c [else (report-error! c)])
     (let ([entry (assoc name commands)])
       (unless entry (error 'command "Unknown command" name))
+      (when (top-level-bound? 'run-editor-hooks!) (run-editor-hooks! 'pre-command active-document (cons 'command name)))
       (note-repeat-command! name)
       ((caddr entry)))))
 (define-state active-minibuffer-history-key #f)
@@ -48,6 +49,7 @@
   (let ([default (string-find label " (default" 0)] [colon (string-find label ":" 0)])
     (substring label 0 (or default colon (string-length label)))))
 (define (begin-prompt! label callback completions history)
+  (when (and prompt-label (top-level-bound? 'recursive-minibuffers?) recursive-minibuffers?) (push-minibuffer-frame!))
   (set! active-minibuffer-history-key (minibuffer-history-key label))
   (end-edit-group!)
   (set! prompt-label label)
@@ -68,7 +70,8 @@
   (set! prefix-pending? #f)
   (set! prompt-update-procedure #f)
   (set! prompt-cancel-procedure #f)
-  (when (and callback (pair? abandon) (car abandon)) (callback))))
+  (when (and callback (pair? abandon) (car abandon)) (callback))
+  (when (top-level-bound? 'pop-minibuffer-frame!) (pop-minibuffer-frame!))))
 (define (prompt-insert! text)
   (set! prompt-text (string-append (substring prompt-text 0 prompt-point) text
                                   (substring prompt-text prompt-point (string-length prompt-text))))
@@ -111,7 +114,7 @@
                         (list-ref prompt-history prompt-history-index)))
   (set! prompt-point (string-length prompt-text)))
 (define (handle-prompt-key! key)
-  (let ([before prompt-text])
+  (let ([before prompt-text] [before-session prompt-callback])
   (cond [(and (pair? key) (eq? (car key) 'paste)) (prompt-insert! (cdr key))]
         [(and search-origin (memv key '(#\x13 #\x12)))
          (repeat-search! (if (eqv? key #\x13) 1 -1))]
@@ -129,6 +132,7 @@
        (cancel-prompt!)
        (guard (c [else (report-error! c)]) (callback text)))]
     [(#\newline) (prompt-insert! "\n")]
+    [(meta-x) (when (and (top-level-bound? 'recursive-minibuffers?) recursive-minibuffers?) (read-extended-command!))]
     [(#\tab) (complete-prompt!)]
     [(up #\x10 meta-p) (prompt-history! 1)]
     [(down #\x0e meta-n) (prompt-history! -1)]
@@ -153,7 +157,7 @@
                                         (substring prompt-text prompt-point (string-length prompt-text))))
        (set! prompt-point (- prompt-point 1)))]
     [else (when (and (char? key) (char>=? key #\space)) (prompt-insert! (string key)))])])
-  (when (and prompt-label prompt-update-procedure (not (string=? before prompt-text)))
+  (when (and prompt-label (eq? before-session prompt-callback) prompt-update-procedure (not (string=? before prompt-text)))
     (prompt-update-procedure prompt-text))))
 (define (repl!) (run-scheme!))
 (define (command-palette!) (read-extended-command!))
@@ -175,6 +179,7 @@
       (list "save-file" "Save atomically; refuse conflicting disk changes." (lambda () (save-file!)))
       (list "save-as" "Save buffer to a new filename."
             (lambda () (begin-prompt! "Save as: " save-as! path-completions '())))
+      (list "revert-buffer" "Revert this buffer from disk; confirm discarding edits. Undo restores previous text." (lambda () (revert-buffer!)))
       (list "reload-file" "Reload disk text; undo restores previous edits." (lambda () (reload-file!)))
       (list "recover-buffer" "Restore this buffer's crash recovery snapshot." (lambda () (recover-document!)))
       (list "autosave" "Write recovery snapshots for every modified buffer." (lambda () (autosave!)))
@@ -236,6 +241,7 @@
       (list "inspect-back" "Return to the parent inspected object." (lambda () (inspect-back!)))
       (list "find-definition" "Jump to a binding's source, including unsaved evaluated source."
             (lambda () (binding-command! "Definition: " find-definition!)))
+      (list "jump-forward" "Return forward through tracked live source locations." (lambda () (jump-forward!)))
       (list "jump-back" "Return from a definition or diagnostic jump." (lambda () (jump-back!)))
       (list "restore-binding" "Restore the previous value recorded by live evaluation."
             (lambda () (begin-prompt! "Restore binding: " restore-binding!

@@ -45,6 +45,7 @@
                 (if definition 'source 'global)))))
       (filter (lambda (name) (string-prefix? prefix name)) names))))
 (define (choose-completion! index)
+  (unless (and (top-level-bound? 'accept-language-completion!) (accept-language-completion! index))
   (let* ([rows (hashtable-ref completion-rows active-document #f)] [target completion-target])
     (unless (and rows target (<= 0 index) (< index (vector-length rows))) (error 'completion "No completion on this line"))
     (unless (table-text=? (document-table active-document) (document-saved active-document))
@@ -54,8 +55,9 @@
         (error 'completion "Source changed; complete again"))
       (quit-window!) (activate-document! document)
       (replace-range! (vector-ref target 2) (vector-ref target 3) name)
-      (set! completion-target #f))))
+      (set! completion-target #f)))))
 (define (complete-identifier!)
+  (if (and (top-level-bound? 'prefer-language-server?) (prefer-language-server? active-document)) (lsp-complete!)
   (let* ([token (identifier-token-at-point)] [start (if token (vector-ref token 0) cursor)]
          [end (if token (vector-ref token 1) cursor)] [prefix (substring buffer start cursor)]
          [candidates (scheme-completion-candidates prefix)] [names (map car candidates)])
@@ -80,7 +82,7 @@
               (document-point-set! document first)
               (for-each (lambda (window) (when (eq? document (editor-window-document window))
                 (editor-window-point-set! window first))) (window-leaves window-root)))
-            (message! (format "~a Scheme completions; signatures and documentation in *Completions*" (length names))))))))
+            (message! (format "~a Scheme completions; signatures and documentation in *Completions*" (length names)))))))))
 (define (completion-key! key)
   (and (hashtable-contains? completion-rows active-document)
     (case key [(#\return) (choose-completion! (- (cursor-row) 2)) #t]

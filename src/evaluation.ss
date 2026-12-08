@@ -198,7 +198,10 @@
              (evaluate-text! (read-text-file init-path) #f 0 init-path))
       (message! (string-append "No init file: " init-path))))
 
-(define (evaluate-buffer!) (evaluate-text! buffer active-document 0))
+(define (evaluate-buffer!)
+  (if (top-level-bound? 'point-min)
+      (evaluate-text! (substring buffer (point-min) (point-max)) active-document (point-min))
+      (evaluate-text! buffer active-document 0)))
 (define (evaluate-last-form!)
   ;; Chez's reader handles comments, strings, quoting, and nested expressions.
   ;; Select the last complete top-level datum ending at or before point.

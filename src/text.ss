@@ -72,6 +72,8 @@
   (let ([old (document-text document)])
     (when (top-level-bound? 'adjust-window-points!)
       (adjust-window-points! document old (piece-table-string table)))
+    (when (top-level-bound? 'track-document-text-change!)
+      (track-document-text-change! document old (piece-table-string table)))
     (piece-table-cache-set! (document-table document) #f)
     (hashtable-set! document-tables document table)
     (raw-document-text-set! document #f)
@@ -85,6 +87,8 @@
   (let* ([old-table (document-table document)] [old (raw-document-text document)]
          [table (piece-table-replace old-table start end text)]
          [pending (hashtable-ref pending-text-edits document #f)])
+    (when (top-level-bound? 'track-document-range-change!)
+      (track-document-range-change! document start end (string-length text)))
     (when (top-level-bound? 'adjust-window-table-points!)
       (adjust-window-table-points! document old-table table start end))
     (piece-table-cache-set! (document-table document) #f)

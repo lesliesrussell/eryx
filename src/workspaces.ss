@@ -6,7 +6,7 @@
 (define-state workspace-saved-content #f)
 (define-state workspace-job-archives '())
 (define workspace-state-names
-  '(documents active-document window-root selected-window buffer-mru jump-history problem-navigation problem-navigation-index
+  '(documents active-document window-root selected-window buffer-mru jump-history jump-forward-history problem-navigation problem-navigation-index
     last-project-results project-result-index project-jobs workspace-job-archives project-command-history last-project-root selected-project-root
     status echo-message search-origin search-highlight search-direction last-search evaluation-highlight diagnostic-highlight
     diagnostics diagnostic-index diagnostic-frame-index project-check-hits live-test-results live-test-last-names))
@@ -27,7 +27,10 @@
       (lambda () (set-cdr! entry (capture-workspace-state)) (install-workspace-state! current))) result))
 (define (empty-workspace! directory)
   (set! documents '()) (set! active-document #f) (set! window-root #f) (set! selected-window #f) (set! buffer-mru '())
-  (set! jump-history '()) (set! problem-navigation '()) (set! problem-navigation-index -1)
+  (set! jump-history '()) (set! jump-forward-history '())
+  (when (top-level-bound? 'global-mark-ring) (set! global-mark-ring '())
+    (set! window-configuration-history '()) (set! window-configuration-future '()))
+  (set! problem-navigation '()) (set! problem-navigation-index -1)
   (set! last-project-results #f) (set! project-result-index -1) (set! project-jobs '()) (set! workspace-job-archives '()) (set! project-command-history '())
   (set! selected-project-root directory) (set! last-project-root directory)
   (set! search-origin #f) (set! search-highlight #f) (set! evaluation-highlight #f) (set! diagnostic-highlight #f)
@@ -41,7 +44,7 @@
                    (not (string=? (document-text document) (document-saved document))))) documents)]
          [index (let loop ([rest kept] [i 0]) (cond [(null? rest) 0] [(eq? active-document (car rest)) i] [else (loop (cdr rest) (+ i 1))]))]
          [navigation (filter-map (lambda (entry)
-           (let loop ([rest kept] [i 0]) (cond [(null? rest) #f] [(eq? (car entry) (car rest)) (list i (cdr entry))] [else (loop (cdr rest) (+ i 1))]))) jump-history)]
+           (let loop ([rest kept] [i 0]) (cond [(null? rest) #f] [(eq? (car entry) (car rest)) (list i (navigation-entry-position entry))] [else (loop (cdr rest) (+ i 1))]))) jump-history)]
          [jobs (delete-duplicates (append (map (lambda (job) (list (project-job-name job) (project-job-state job) (document-text (project-job-document job)))) project-jobs)
                   workspace-job-archives))])
     (list (list 'eryx-session 1 index (map document-session-data kept) (window-session-data kept)) navigation
@@ -66,7 +69,7 @@
       (if (pair? restored) (set! active-document (list-ref restored (caddr session)))
           (let ([scratch (make-editor-document "*scratch*" #f "")]) (set! documents (list scratch)) (set! active-document scratch)))
       (restore-window-session! (and (= (length session) 5) (list-ref session 4)) restored)
-      (set! jump-history (map (lambda (entry) (cons (list-ref restored (car entry)) (cadr entry))) (caddr row))))
+      (set! jump-history (map (lambda (entry) (make-navigation-entry (list-ref restored (car entry)) (cadr entry))) (caddr row))))
     (set! workspace-job-archives (cadddr row))
     (for-each (lambda (job)
       (let ([document (make-editor-document (unique-buffer-name (car job) #f) #f
@@ -104,6 +107,8 @@
     (unless current-workspace-root (set! current-workspace-root (project-root)))
     (store-current-workspace!)
     (unless (string=? directory current-workspace-root)
+      (when (top-level-bound? 'cancel-regexp-work!) (cancel-regexp-work!))
+      (when (and (top-level-bound? 'query-replace-session) query-replace-session) (finish-query-replace!))
       (cancel-project-index!)
       (when (top-level-bound? 'cancel-semantic-project!) (cancel-semantic-project!))
       (let ([entry (assoc directory project-workspaces)])
@@ -137,7 +142,7 @@
                       (let ([document (find (lambda (current) (if (document-path (car entry))
                         (equal? (document-path (car entry)) (document-path current))
                         (string=? (document-name (car entry)) (document-name current)))) documents)])
-                        (and document (cons document (min (cdr entry) (document-length document)))))) (cdr (assq 'jump-history (cdr loaded)))))))
+                        (and document (make-navigation-entry document (min (navigation-entry-position entry) (document-length document)))))) (cdr (assq 'jump-history (cdr loaded)))))))
                 (set! current-workspace-root directory)
                 (set! selected-project-root directory) (set! last-project-root directory)
                 (store-current-workspace!)))))

@@ -23,7 +23,9 @@
                                (string=? name (project-job-name job)))) project-jobs) (unique-buffer-name name #f) name)]
          [display-command (if (pair? display-command) (car display-command) command)]
          [status-path (string-append job-directory "/status")]
-         [document (popup-text! name (format "~a: running — ~a\n~a\n" name display-command directory))]
+         [document (if (eq? kind 'background)
+           (let ([doc (make-editor-document name #f "")]) (document-ephemeral-set! doc #t) (set! documents (append documents (list doc))) doc)
+           (popup-text! name (format "~a: running — ~a\n~a\n" name display-command directory)))]
          [shell (string-append "exec python3 " (shell-quote (string-append root "/scripts/job.py")) " "
                   (shell-quote directory) " " (shell-quote command) " " (shell-quote status-path) " 2>&1")])
     (let-values ([(input output errors pid) (open-process-ports shell 'none #f)])

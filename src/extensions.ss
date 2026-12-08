@@ -288,5 +288,8 @@
   (install-live-test-commands!) (install-project-replace-commands!) (install-git-commands!)
   (install-recovery-dashboard-commands!) (install-extension-commands!))
 (define (cancel-development-workflows!)
+  (when (top-level-bound? 'cancel-regexp-work!) (cancel-regexp-work!))
+  (when (and (top-level-bound? 'query-replace-session) query-replace-session) (finish-query-replace!))
+  (when (top-level-bound? 'lsp-cancel-requests!) (lsp-cancel-requests!))
   (when (top-level-bound? 'cancel-semantic-project!) (cancel-semantic-project!))
   (cancel-live-tests!) (cancel-extension-operation!))

@@ -1,8 +1,11 @@
 .PHONY: test test-scheme test-terminal test-recovery
 
-test: test-scheme test-terminal test-recovery test-install
+test: test-scheme test-terminal test-recovery test-install test-protocol
 
 test-scheme:
+	chez --script tests/regexp.ss
+	chez --script tests/lsp.ss
+	chez --script tests/parity.ss
 	chez --script tests/bindings.ss
 	chez --script tests/core.ss
 	chez --script tests/editor.ss
@@ -20,6 +23,7 @@ test-scheme:
 test-terminal:
 	python3 tests/terminal.py
 	python3 tests/rename_terminal.py
+	python3 tests/parity_terminal.py
 
 test-recovery:
 	python3 tests/resilience.py
@@ -34,3 +38,11 @@ uninstall:
 .PHONY: test-install
 test-install:
 	python3 tests/install.py
+
+.PHONY: test-protocol test-lsp-real
+test-protocol:
+	python3 tests/lsp_transport.py
+	python3 tests/text_regexp.py
+
+test-lsp-real:
+	chez --script tests/lsp_real.ss

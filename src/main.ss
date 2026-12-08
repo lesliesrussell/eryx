@@ -1,6 +1,7 @@
 (import (chezscheme))
 (define root (or (getenv "ERYX_ROOT") "."))
 (load (string-append root "/src/bootstrap.ss"))
+(guard (condition [else (report-error! condition)]) (load-bookmarks!))
 (let ([arguments (cdr (command-line))])
   (set! session-enabled? (not (member "--no-session" arguments)))
   (let ([files (filter (lambda (arg) (not (member arg '("--no-init" "--no-session" "--restore-session")))) arguments)])

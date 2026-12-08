@@ -39,7 +39,7 @@
 (define (window-source-view window document width body selected?)
   (let* ([entries (document-layout)] [count (vector-length entries)] [row (line-index-row entries cursor)]
          [entry (vector-ref entries row)] [local (- cursor (vector-ref entry 1))]
-         [column (text-cell-width (substring (vector-ref entry 0) 0 local))]
+         [column (if (top-level-bound? 'display-column-at) (display-column-at entry local) (text-cell-width (substring (vector-ref entry 0) 0 local)))]
          [numbered? (numbered-buffer? document)] [mode (and numbered? (buffer-local-value 'line-number-mode document line-number-mode))]
          [gutter? (and numbered? (buffer-local-value 'gutter-enabled? document gutter-enabled?))]
          [digits (min (max 2 (string-length (number->string count))) (max 1 (- width (if gutter? 6 4))))]
@@ -53,17 +53,21 @@
          [errors (if gutter? (gutter-error-rows document entries) '())]
          [saved (and gutter? (saved-lines document))]
          [ranges (if (or selected? (and prompt-label (string=? (document-name document) "*Completions*"))) (highlight-ranges) '())] [pair (and selected? (matching-delimiters))]
-         [scroll (max 0 (min scroll-row (- count 1)))]
+         [first-visible (if (top-level-bound? 'point-min) (line-index-row entries (point-min)) 0)]
+         [last-visible (if (top-level-bound? 'point-max) (line-index-row entries (point-max)) (- count 1))]
+         [scroll (max first-visible (min scroll-row last-visible))]
          [sub (if wrap? (hashtable-ref window-wrap-offsets window 0) 0)] [rows '()] [point-index #f])
     (define (collect!)
       (set! rows '()) (set! point-index #f)
       (let loop ([r scroll] [s (min sub (- (length (starts scroll)) 1))] [i 0])
-        (when (and (< r count) (< i body))
+        (when (and (<= r last-visible) (< i body))
+          (if (and (not (= r row)) (top-level-bound? 'display-row-visible?) (not (display-row-visible? (vector-ref entries r))))
+            (loop (+ r 1) 0 i)
           (let* ([offsets (starts r)] [offset (if wrap? (list-ref offsets s) horizontal)])
             (when (and (= r row) (= s point-segment)) (set! point-index i))
             (set! rows (cons (vector r s offset) rows))
-            (if (and wrap? (< (+ s 1) (length offsets))) (loop r (+ s 1) (+ i 1)) (loop (+ r 1) 0 (+ i 1)))))))
-    (when (or (< row scroll) (>= row (+ scroll (max 1 body)))) (set! scroll row) (set! sub 0))
+            (if (and wrap? (< (+ s 1) (length offsets))) (loop r (+ s 1) (+ i 1)) (loop (+ r 1) 0 (+ i 1))))))))
+    (when (< row scroll) (set! scroll row) (set! sub 0))
     (collect!)
     (unless point-index
       (set! scroll row) (set! sub (if wrap? (max 0 (- point-segment (max 0 (- body 1)))) 0)) (collect!))
@@ -109,30 +113,4 @@
            [parts (map string->number (split-at-character (substring sequence 1 last) #\;))])
       (if (and (= (length parts) 3) (for-all (lambda (n) (and n (integer? n) (>= n 0))) parts))
           (list 'mouse (car parts) (cadr parts) (caddr parts) (char=? (string-ref sequence last) #\m)) 'ignored))))
-(define (handle-mouse! event)
-  (when (and (= (cadr event) 0) (not (list-ref event 4)))
-    (set! prefix-pending? #f) (set! universal-argument #f)
-    (let* ([x (- (caddr event) 1)] [y (- (cadddr event) 1)]
-           [rectangle (find (lambda (rectangle) (and (<= (cadr rectangle) x) (< x (+ (cadr rectangle) (list-ref rectangle 3)))
-                                                    (<= (caddr rectangle) y) (< y (+ (caddr rectangle) (list-ref rectangle 4))))) (window-rectangles))])
-      (when rectangle
-        (let* ([window (car rectangle)] [view (hashtable-ref window-screen-rows window #f)]
-               [screen-row (- y (caddr rectangle))])
-          (select-window! window)
-          (when (top-level-bound? 'record-ui-inspection!)
-            (record-ui-inspection! window (if (= screen-row (- (list-ref rectangle 4) 1)) 'mode-line 'buffer)))
-          (when (and view (>= screen-row 0) (< screen-row (vector-length (vector-ref view 0))))
-            (let* ([visible (vector-ref (vector-ref view 0) screen-row)] [row (vector-ref visible 0)]
-                   [entry (vector-ref (vector-ref view 2) row)]
-                   [column (+ (vector-ref visible 2) (max 0 (- x (cadr rectangle) (vector-ref view 1))))]
-                   [position (let loop ([clusters (line-entry-clusters entry)])
-                               (if (null? clusters) (string-length (vector-ref entry 0))
-                                   (let ([cluster (car clusters)])
-                                     (if (< column (+ (vector-ref cluster 4) (vector-ref cluster 3)))
-                                         (vector-ref cluster 0) (loop (cdr clusters))))))])
-              (move! (+ (vector-ref entry 1) position))
-              (when (top-level-bound? 'record-ui-inspection!)
-                (record-ui-inspection! window (if (< (- x (cadr rectangle)) (vector-ref view 1)) 'gutter 'source)))
-              (when (and (top-level-bound? 'buffer-derived-mode?)
-                         (exists buffer-derived-mode? '(compilation grep directory completion inspection live-tests project-replace git-status git-diff recovery-dashboard extensions problems live-change theme-browser buffer-diff live-versions rename)))
-                (handle-key! #\return)))))))))
+(define (handle-mouse! event) (dispatch-mouse-event! event))

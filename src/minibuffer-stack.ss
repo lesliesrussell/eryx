@@ -1,0 +1,20 @@
+(define-state recursive-minibuffers? #t)
+(define-state minibuffer-stack '())
+(define minibuffer-frame-names
+  '(prompt-label prompt-text prompt-point prompt-callback prompt-completions prompt-history prompt-history-index prompt-draft
+    prompt-update-procedure prompt-cancel-procedure active-minibuffer-history-key prompt-candidate-session
+    search-origin search-highlight search-direction last-search))
+(define (push-minibuffer-frame!)
+  (when (>= (length minibuffer-stack) 12) (error 'minibuffer "Minibuffer recursion limit reached"))
+  (set! minibuffer-stack (cons (map (lambda (name) (cons name (top-level-value name))) minibuffer-frame-names) minibuffer-stack)))
+(define (pop-minibuffer-frame!)
+  (when (pair? minibuffer-stack)
+    (let ([frame (car minibuffer-stack)])
+      (set! minibuffer-stack (cdr minibuffer-stack))
+      (for-each (lambda (entry) (set-top-level-value! (car entry) (cdr entry))) frame))))
+(define (minibuffer-depth) (+ (if prompt-label 1 0) (length minibuffer-stack)))
+(define (install-minibuffer-stack-commands!)
+  (register-command! "abort-recursive-edit" "Cancel the innermost minibuffer, restoring its parent." (lambda () (cancel-prompt! #t)))
+  (register-command! "exit-minibuffer" "Submit the active minibuffer's current input." (lambda () (when prompt-label (handle-prompt-key! #\return))))
+  (register-command! "minibuffer-depth" "Show the current minibuffer recursion depth." (lambda () (message! (format "Minibuffer depth: ~a" (minibuffer-depth))))))
+(set! workflow-workspace-names (unique-module-symbols (append workflow-workspace-names '(minibuffer-stack recursive-minibuffers?))))

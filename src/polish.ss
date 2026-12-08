@@ -1,11 +1,14 @@
 ;; Glyph geometry follows live tab-width changes, including direct Scheme set!.
 (define-state line-cluster-tab-widths (make-weak-eq-hashtable))
 (define (line-entry-clusters entry)
-  (let* ([old (vector-ref entry 2)] [width (buffer-local-value 'tab-width active-document tab-width)])
-    (if (and old (equal? width (hashtable-ref line-cluster-tab-widths old #f))) old
-      (let ([clusters (display-clusters (vector-ref entry 0))])
+  (let* ([old (vector-ref entry 2)] [width (buffer-local-value 'tab-width active-document tab-width)]
+         [key (if (and (top-level-bound? 'editor-overlays) (pair? editor-overlays))
+           (list width (decoration-version active-document) (vector-ref entry 1)) width)])
+    (if (and old (equal? key (hashtable-ref line-cluster-tab-widths old #f))) old
+      (let ([clusters (let ([raw (display-clusters (vector-ref entry 0))])
+        (if (top-level-bound? 'decorate-line-clusters) (decorate-line-clusters entry raw) raw))])
         (vector-set! entry 2 clusters)
-        (unless (null? clusters) (hashtable-set! line-cluster-tab-widths clusters width)) clusters))))
+        (unless (null? clusters) (hashtable-set! line-cluster-tab-widths clusters key)) clusters))))
 ;; Wrapped motion uses display rows while preserving a visual goal column.
 (define (move-visual-line! direction)
   (ensure-windows!)

@@ -10,7 +10,8 @@
     (editor-window-start-set! window (list-ref snapshot 3)) (editor-window-previous-set! window (list-ref snapshot 4)))) snapshots))
 (define (edit-document-state document)
   (vector document (document-table document) (document-point document) (document-mark document)
-          (document-undo document) (document-redo document) (document-revision document) (document-scroll document)))
+          (document-undo document) (document-redo document) (document-revision document) (document-scroll document)
+          (if (top-level-bound? 'document-marker-snapshot) (document-marker-snapshot document) '())))
 (define (restore-edit-document! state)
   (let ([document (vector-ref state 0)])
     (hashtable-set! document-tables document (vector-ref state 1)) (raw-document-text-set! document #f)
@@ -18,6 +19,8 @@
     (document-point-set! document (vector-ref state 2)) (document-mark-set! document (vector-ref state 3))
     (document-undo-set! document (vector-ref state 4)) (document-redo-set! document (vector-ref state 5))
     (document-revision-set! document (vector-ref state 6)) (document-scroll-set! document (vector-ref state 7))
+    (when (and (> (vector-length state) 8) (top-level-bound? 'restore-marker-snapshot!))
+      (restore-marker-snapshot! (vector-ref state 8)))
     (document-cache-set! document '()) (document-group-kind-set! document #f)))
 (define (validate-edit-target! target)
   (let* ([document (vector-ref target 0)] [path (vector-ref target 1)] [text (vector-ref target 2)]

@@ -3,6 +3,9 @@
 Eryx is a terminal editor written in Chez Scheme. Edit and evaluate its own
 Scheme code to change commands, keymaps, and rendering while it runs.
 
+The [editor parity roadmap](docs/PARITY.md) records the agreed scope, current
+implementation gaps, dependencies and acceptance criteria.
+
 The interface centers on named buffers, windows that display buffers, a
 minibuffer for commands and prompts, a mode line beneath each window, and one
 plain echo area at the bottom of the terminal.
@@ -1082,3 +1085,19 @@ crash/concurrency and isolated install checks; no third-party test packages are
 required.
 
 Eryx is distributed under the [MIT license](LICENSE).
+
+`M-x revert-buffer` reloads the current file from disk and asks before discarding
+unsaved edits. It preserves the buffer and clamps point to the new text; undo can
+restore the previous contents. Missing files leave the buffer unchanged.
+
+## Expanded editing and language tools
+
+See the [parity implementation guide](docs/PARITY-PROGRESS.md) for the new motion,
+mark rings/registers/bookmarks, text transformations, rectangles, narrowing,
+query-replace/regexp, window policies, mouse, recursive minibuffer, hooks/advice,
+overlays/folding and local LSP commands. The [roadmap](docs/PARITY.md) tracks which
+capabilities are still partial or missing; full parity is an ongoing effort.
+
+`make test-protocol` runs framing and regexp worker tests. `make test-lsp-real`
+optionally exercises an installed `clangd`; set `ERYX_TEST_CLANGD` to select its
+path. The normal `make test` does not require a language-server installation.

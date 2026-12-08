@@ -27,7 +27,7 @@
                    [else (error 'key "Invalid Control key" text)]))]
           [(string-prefix? "M-" text)
            (let ([part (substring text 2 (string-length text))])
-             (cond [(string-ci=? part "RET") 'meta-return] [(string=? part "<") 'meta-less] [(string=? part ">") 'meta-greater]
+             (cond [(string-ci=? part "SPC") 'meta-space] [(string-ci=? part "RET") 'meta-return] [(string=? part "<") 'meta-less] [(string=? part ">") 'meta-greater]
                    [(string=? part ".") 'meta-dot] [(string=? part ",") 'meta-comma]
                    [(string=? part "(") 'meta-left-paren] [(string=? part "_") 'meta-redo]
                    [(string=? part "-") 'meta-minus] [(string-ci=? part "DEL") 'meta-backspace]

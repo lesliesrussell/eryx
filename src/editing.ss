@@ -7,8 +7,9 @@
 (define-state last-search "")
 (define (set-mark!)
   (end-edit-group!)
-  (set! selection-anchor cursor)
-  (message! "Mark set; move to select. C-w cut, M-w copy, C-y paste."))
+  (if (and (top-level-bound? 'pop-mark!) (top-level-bound? 'current-prefix-argument) (current-prefix-argument)) (pop-mark!)
+      (begin (if (top-level-bound? 'push-mark!) (push-mark! cursor #t) (set! selection-anchor cursor))
+        (message! "Mark set; move to select. C-w cut, M-w copy, C-y paste."))))
 (define (select-all!) (set! selection-anchor 0) (move! (string-length buffer)))
 (define (copy-region!)
   (let ([region (selection-range)])
@@ -60,7 +61,9 @@
                      (if search-highlight
                          (if (> search-direction 0) (cdr search-highlight) (- (car search-highlight) 1)) cursor)
                      (cdr search-origin))]
-         [find-match (if (> search-direction 0) string-find string-find-backward)]
+         [find-match (lambda (source needle origin)
+           (if (top-level-bound? 'accessible-search) (accessible-search source needle origin search-direction)
+               ((if (> search-direction 0) string-find string-find-backward) source needle origin)))]
          [match (and (not (string=? text "")) (find-match buffer text origin))]
          [wrapped (and (not match) (not (string=? text ""))
                        (find-match buffer text (if (> search-direction 0) 0 (string-length buffer))))])

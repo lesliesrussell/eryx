@@ -25,6 +25,9 @@
 (define (activate-document! document)
   (unless (memq document documents) (error 'buffer "Buffer is not live"))
   (ensure-windows!)
+  (when (and (top-level-bound? 'window-dedicated?) (window-dedicated? selected-window)
+             (not (eq? document (editor-window-document selected-window))))
+    (error 'buffer "Selected window is dedicated; remove its dedication before switching buffers"))
   (remember-window!)
   (end-edit-group!)
   (unless (eq? document active-document)
@@ -34,7 +37,8 @@
   (editor-window-point-set! selected-window cursor)
   (editor-window-start-set! selected-window scroll-row)
   (set! buffer-mru (cons document (remq document buffer-mru)))
-  (set! evaluation-highlight #f))
+  (set! evaluation-highlight #f)
+  (when (top-level-bound? 'language-services-visit-buffer!) (language-services-visit-buffer! document)))
 (define (select-window! window)
   (remember-window!)
   (set! selected-window window)
@@ -64,6 +68,7 @@
          [width (list-ref rectangle 3)] [height (list-ref rectangle 4)])
     (when (if (eq? axis 'below) (< height 6) (< width 41))
       (error 'split-window "Window is too small to split"))
+    (when (top-level-bound? 'record-window-configuration!) (record-window-configuration!))
     (let ([new (make-editor-window active-document cursor scroll-row #f)])
       (set! window-root (replace-window-tree window-root selected-window (list axis 1/2 selected-window new)))
       new)))
@@ -79,15 +84,20 @@
 (define (delete-window!)
   (ensure-windows!)
   (when (editor-window? window-root) (error 'delete-window "Cannot delete the only window"))
+  (when (top-level-bound? 'record-window-configuration!) (record-window-configuration!))
   (let ([old selected-window] [next (car (remq selected-window (window-leaves window-root)))])
     (select-window! next)
     (set! window-root (remove-window-tree window-root old))))
-(define (delete-other-windows!) (remember-window!) (set! window-root selected-window))
+(define (delete-other-windows!) (remember-window!)
+  (when (and (not (editor-window? window-root)) (top-level-bound? 'record-window-configuration!)) (record-window-configuration!))
+  (set! window-root selected-window))
 (define (display-buffer! document)
   ;; Show help and auxiliary buffers without stealing the selected window.
   (ensure-windows!)
+  (or (and (top-level-bound? 'display-buffer-by-rule!) (display-buffer-by-rule! document))
   (let* ([existing (find (lambda (window) (eq? document (editor-window-document window))) (window-leaves window-root))]
-         [other (find (lambda (window) (not (eq? window selected-window))) (window-leaves window-root))]
+         [other (find (lambda (window) (and (not (eq? window selected-window))
+            (or (not (top-level-bound? 'window-dedicated?)) (not (window-dedicated? window))))) (window-leaves window-root))]
          [target (or existing other
                      (guard (c [else #f]) (split-window! 'below)))])
     (if target
@@ -98,9 +108,10 @@
             (editor-window-point-set! target (document-point document))
             (editor-window-start-set! target 0))
           target)
-        (begin (activate-document! document) selected-window))))
+        (begin (activate-document! document) selected-window)))))
 (define (quit-window!)
   (ensure-windows!)
+  (when (top-level-bound? 'window-dedications) (hashtable-delete! window-dedications selected-window))
   (let ([previous (editor-window-previous selected-window)])
     (cond [(not (editor-window? window-root)) (delete-window!)]
           [(and previous (memq previous documents)) (activate-document! previous)]

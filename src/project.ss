@@ -42,8 +42,8 @@
           [(char=? (string-ref text i) separator)
            (loop (+ i 1) (+ i 1) (cons (substring text start i) parts))]
           [else (loop (+ i 1) start parts)])))
-(define (project-files)
-  (let* ([directory (project-root)]
+(define (project-files . requested-directory)
+  (let* ([directory (if (pair? requested-directory) (car requested-directory) (project-root))]
          [output (run-project-command (string-append "cd " (shell-quote directory)
                    " && rg --files --hidden --null --glob '!.git' --glob '!.DS_Store' --glob '!*.eryx-lock' --glob '!*.eryx-*.tmp'"))])
     (sort string<? (split-at-character output #\nul))))
