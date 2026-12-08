@@ -1,0 +1,43 @@
+(define-state editor-accent "")
+(define-state screen-rows 24)
+(define-state screen-columns 80)
+(define-state quit-armed? #f)
+(define (shell-output command)
+  (let-values ([(to from errors pid)
+                (open-process-ports command 'block (native-transcoder))])
+    (close-port to)
+    (let* ([result (get-string-all from)] [error-text (get-string-all errors)])
+      (close-port from)
+      (close-port errors)
+      (when (eof-object? result)
+        (error 'terminal "Terminal command returned no output" command error-text))
+      result)))
+(define (terminal-size!)
+  (guard (c [else (void)])
+    (let* ([port (open-input-string (shell-output "stty size < /dev/tty"))]
+           [rows (read port)] [columns (read port)])
+      (when (and (integer? rows) (integer? columns) (> rows 3) (> columns 10))
+        (set! screen-rows rows)
+        (set! screen-columns columns)))))
+(define (safe-text text)
+  ;; Never interpret control characters from files or evaluation as ANSI.
+  (list->string
+    (map (lambda (c)
+           (if (or (char<? c #\space) (char=? c #\delete)) #\space c))
+         (string->list text))))
+(define (clip text)
+  (let ([text (safe-text text)])
+    (substring text 0 (min (string-length text) screen-columns))))
+(define (buffer-lines)
+  (let loop ([start 0] [p 0] [lines '()])
+    (cond
+      [(= p (string-length buffer))
+       (reverse (cons (substring buffer start p) lines))]
+      [(char=? (string-ref buffer p) #\newline)
+       (loop (+ p 1) (+ p 1) (cons (substring buffer start p) lines))]
+      [else (loop start (+ p 1) lines)])))
+(define (cursor-row)
+  (let loop ([p 0] [row 0])
+    (if (= p cursor) row
+        (loop (+ p 1) (if (char=? (string-ref buffer p) #\newline)
+                         (+ row 1) row)))))

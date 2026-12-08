@@ -1,0 +1,28 @@
+(import (chezscheme))
+(define root (or (getenv "ERYX_ROOT") "."))
+(load (string-append root "/src/bootstrap.ss"))
+(load (string-append root "/benchmarks/reference.ss"))
+(define (measure label thunk)
+  (collect)
+  (let ([start (current-time 'time-monotonic)] [before (statistics)])
+    (thunk)
+    (let ([elapsed (time-difference (current-time 'time-monotonic) start)]
+          [stats (sstats-difference (statistics) before)])
+      (printf "~a: ~,3f ms, ~a allocated bytes\n" label
+              (+ (* 1000 (time-second elapsed)) (/ (time-nanosecond elapsed) 1000000.0))
+              (sstats-bytes stats)))))
+(define sizes (if (null? (cdr (command-line))) '(1000 10000) (map string->number (cdr (command-line)))))
+(for-each
+  (lambda (strategy)
+    ((if (eq? strategy 'reference) use-reference-renderer! use-optimized-renderer!))
+    (for-each
+      (lambda (count)
+        (let ([text (apply string-append (make-list count "(define (sample x) (+ x 1)) ; benchmark source\n"))])
+          (new-document! "benchmark.ss" text "/tmp/eryx-benchmark.ss")
+          (move! (quotient (string-length text) 2))
+          (measure (format "~a / ~a lines / first frame" strategy count)
+            (lambda () (call-with-values make-frame! (lambda ignored (void)))))
+          (measure (format "~a / ~a lines / 10 insert+frame" strategy count)
+            (lambda () (do ([i 0 (+ i 1)]) [(= i 10)] (insert! "x")
+                        (call-with-values make-frame! (lambda ignored (void)))))))) sizes))
+  '(reference incremental))

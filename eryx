@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+ERYX_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export ERYX_ROOT
+exec chez --script "$ERYX_ROOT/src/main.ss" "$@"
