@@ -191,7 +191,6 @@
 (define (prefer-language-server? document)
   (let ([backend (buffer-local-value 'language-backend document 'auto)])
     (and (document-path document) (not (eq? backend 'chez))
-      (or (eq? backend 'lsp) (not (scheme-display-document? document)))
       (exists (lambda (server) (and (eq? (language-server-state server) 'ready)
         (server-matches-document? server document))) language-servers))))
 (define (language-signature-help!)

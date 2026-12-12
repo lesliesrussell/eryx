@@ -272,6 +272,24 @@ restores UI entry points, not every binding or external effect.
 
 ## Live customization
 
+For Scheme LSP, install [scheme-langserver](https://www.type-inference.io/doc/build-and-startup.html)
+and open a Scheme file. Run `M-x scheme-lsp-start` to start the server for its
+project or containing directory. Eryx passes an explicit file filter so ordinary
+`.ss`, `.scm`, `.sls`, `.sps`, and `.sld` sources work without an Akku
+workspace. To check a real installation, run `just test-lsp-scheme-real`.
+Set `ERYX_TEST_SCHEME_LANGSERVER` to test a launcher outside your PATH.
+A ready server supplies completion and navigation. Set a buffer's
+`language-backend` to `chez` to use Eryx's live Scheme tools for navigation
+and completion.
+
+Use `M-x edit-init` to open or create the configuration file. To start a Scheme
+server when visiting a Scheme file, add this to your init:
+
+```scheme
+(set! scheme-language-server-auto-start? #t)
+;; Set scheme-language-server-command to an argv list for a custom executable.
+```
+
 At startup Eryx evaluates `~/.config/eryx/init.ss` or
 `$XDG_CONFIG_HOME/eryx/init.ss`. `ERYX_INIT` overrides the path, `--no-init`
 bypasses it, and `M-x reload-init` evaluates it again.

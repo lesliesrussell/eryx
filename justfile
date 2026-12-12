@@ -58,6 +58,9 @@ test-protocol:
 test-lsp-real:
     chez --script tests/lsp_real.ss
 
+test-lsp-scheme-real:
+    chez --script tests/lsp_scheme_real.ss
+
 build:
     python3 scripts/build.py
 

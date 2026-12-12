@@ -38,7 +38,8 @@ def scheme(value, depth=0):
 
 
 class Frames:
-    def __init__(self):
+    def __init__(self, scheme_diagnostics=False):
+        self.scheme_diagnostics = scheme_diagnostics
         self.buffer = bytearray()
         self.expected = None
 
@@ -73,6 +74,12 @@ class Frames:
             del self.buffer[:self.expected]
             self.expected = None
             message = json.loads(body.decode("utf-8"))
+            # scheme-langserver 2.3.0 omits the version on unsolicited diagnostics.
+            if (self.scheme_diagnostics and isinstance(message, dict)
+                    and message.keys() == {"method", "params"}
+                    and message["method"] == "textDocument/publishDiagnostics"
+                    and isinstance(message["params"], dict)):
+                message["jsonrpc"] = "2.0"
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                 raise ValueError("Invalid JSON-RPC message")
             messages.append(message)
@@ -103,7 +110,7 @@ def supervise(directory):
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, bufsize=0)
         for port in (child.stdin, child.stdout, child.stderr):
             os.set_blocking(port.fileno(), False)
-        parser, pending, stderr = Frames(), bytearray(), bytearray()
+        parser, pending, stderr = Frames(config.get("schemeDiagnostics", False)), bytearray(), bytearray()
         selector = selectors.DefaultSelector()
         selector.register(child.stdout, selectors.EVENT_READ, "output")
         selector.register(child.stderr, selectors.EVENT_READ, "errors")

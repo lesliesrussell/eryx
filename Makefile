@@ -7,7 +7,7 @@ override PREFIX := $(value PREFIX)
 endif
 export PREFIX
 
-TASKS := default test test-scheme test-terminal test-recovery install uninstall test-install test-protocol test-lsp-real build test-compiled test-compiled-terminal
+TASKS := default test test-scheme test-terminal test-recovery install uninstall test-install test-protocol test-lsp-real test-lsp-scheme-real build test-compiled test-compiled-terminal
 .PHONY: $(TASKS)
 
 $(TASKS):

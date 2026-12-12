@@ -198,6 +198,11 @@
       (list "backward-expression" "Move to the preceding expression." (lambda () (backward-expression!)))
       (list "up-expression" "Move to the enclosing expression." (lambda () (up-expression!)))
       (list "indent-line" "Indent the current Scheme line." (lambda () (indent-line!)))
+      (list "edit-init" "Open your init file, creating its parent directory if needed."
+        (lambda ()
+          (let ([path (absolute-path init-path)])
+            (ensure-directory! (path-parent path))
+            (open-file! path))))
       (list "reload-init" "Evaluate the configured init.ss again." (lambda () (reload-init!)))
       (list "toggle-output" "Visit *Messages*; repeat to return to the editing buffer."
             (lambda () (toggle-messages!)))

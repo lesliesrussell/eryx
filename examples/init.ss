@@ -34,8 +34,6 @@
              (string-find (context-ref context 'text) "FIXME" 0)) "?")))
 
 ;; Keep standard editing keys intact. C-c plus a letter is our personal prefix.
-(register-command! "edit-init" "Open the init file Eryx actually loaded."
-  (lambda () (open-file! init-path)))
 (register-command! "everyday-clean-whitespace" "Remove trailing whitespace as an undoable edit; save separately."
   delete-trailing-whitespace!)
 (register-command! "everyday-help" "Show the everyday configuration's key guide."
@@ -76,7 +74,7 @@
   (lambda ()
     (let* ([language (buffer-language-id active-document)]
            [entry (and language (assoc language everyday-lsp-commands))])
-      (cond [(equal? language "scheme") (message! "Scheme uses Eryx's live Chez tools; no external server needed")]
+      (cond [(equal? language "scheme") (start-scheme-language-server!)]
             [(not entry) (error 'everyday-lsp "Add this language to everyday-lsp-commands in your init")]
             [(exists (lambda (server) (and (memq (language-server-state server) '(starting ready))
                                            (server-matches-document? server active-document))) language-servers)

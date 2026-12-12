@@ -145,7 +145,7 @@
 (define (scheme-source-file? path)
   (exists (lambda (suffix) (and (>= (string-length path) (string-length suffix))
                                (string=? suffix (substring path (- (string-length path) (string-length suffix)) (string-length path)))))
-          '(".ss" ".scm" ".sls" ".sps")))
+          '(".ss" ".scm" ".sls" ".sps" ".sld")))
 (define (project-reference-hits name)
   (let* ([directory (project-root)] [cache (make-hashtable string-hash string=?)]
          [files (append (map (lambda (file) (absolute-path (string-append directory "/" file))) (filter scheme-source-file? (project-files)))

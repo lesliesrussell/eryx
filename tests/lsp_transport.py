@@ -32,6 +32,15 @@ class Framing(unittest.TestCase):
             with self.subTest(data=data[:80]), self.assertRaises(ValueError):
                 transport.Frames().feed(data)
 
+    def test_scheme_diagnostic_compatibility_is_notification_only(self):
+        diagnostic = {"method": "textDocument/publishDiagnostics", "params": {"diagnostics": []}}
+        self.assertEqual(transport.Frames(scheme_diagnostics=True).feed(frame(diagnostic)),
+                         [dict(diagnostic, jsonrpc="2.0")])
+        with self.assertRaises(ValueError):
+            transport.Frames().feed(frame(diagnostic))
+        with self.assertRaises(ValueError):
+            transport.Frames(scheme_diagnostics=True).feed(frame(dict(diagnostic, id=1)))
+
     def test_scheme_strings_remain_data(self):
         self.assertEqual(transport.scheme({'x': '\x00"\\\n'}), '(("x" . "\\x0;\\"\\\\\\xa;"))')
         self.assertEqual(transport.scheme([True, False, None]), "#(#t #f json-null)")
