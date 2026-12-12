@@ -1,6 +1,6 @@
 # Contributing to Eryx
 
-Start with the [quick start](README.md#quick-start). To reproduce a problem with
+Start with the [documentation](docs/INDEX.md). To reproduce a problem with
 a clean configuration, launch Eryx with `--no-init --no-session`.
 
 For a bug report, include the OS, terminal, Chez Scheme version, Eryx commit,

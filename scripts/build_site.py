@@ -19,6 +19,8 @@ if repository_url:
     enter = "cd " + shlex.quote(os.environ["REPOSITORY_NAME"])
     page = page.replace('href="#quickstart" data-source>Quick start',
                         f'href="{link}" data-source>View on GitHub')
+    page = page.replace('href="#quickstart" data-docs>Quick start',
+                        f'href="{link}/blob/HEAD/docs/INDEX.md" data-docs>Documentation')
     page = page.replace("From a local checkout", "Clone and launch")
     page = page.replace('<code id="launch-code">', f'<code id="launch-code">{escape(clone)}\n{escape(enter)}\n')
 

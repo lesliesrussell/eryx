@@ -6,6 +6,9 @@ renames, and run tests with diagnostics that take you back to source. The editor
 itself is written in Chez Scheme, so you can change its commands, keymaps, and
 rendering while it runs.
 
+[Documentation](docs/INDEX.md) · [First session](docs/FIRST-SESSION.md) ·
+[Scheme IDE workflows](docs/SCHEME-IDE.md) · [Command reference](docs/COMMANDS.md)
+
 ## Quick start
 
 Install Chez Scheme for the editor, Python 3 for installation and background
@@ -277,9 +280,6 @@ restores UI entry points, not every binding or external effect.
 
 ## Live customization
 
-For Scheme LSP, install [scheme-langserver](https://www.type-inference.io/doc/build-and-startup.html)
-and open a Scheme file. Run `M-x scheme-lsp-start` to start the server for its
-project or containing directory. Eryx passes an explicit file filter so ordinary
 A name registered with `register-command!` is an Eryx command string. Run it
 with `M-x`, or call it from Scheme with `(execute-command! "my-command")`.
 In the command-name string, Tab completes names from the live command registry.
@@ -287,6 +287,9 @@ Use `M-x describe-symbol-at-point` or `M-x lsp-hover` there for the registered
 documentation. For an ordinary Scheme call such as `(my-command)`, first
 define a Scheme procedure with that name.
 
+For Scheme LSP, install [scheme-langserver](https://www.type-inference.io/doc/build-and-startup.html)
+and open a Scheme file. Run `M-x scheme-lsp-start` to start the server for its
+project or containing directory. Eryx passes an explicit file filter so ordinary
 `.ss`, `.scm`, `.sls`, `.sps`, and `.sld` sources work without an Akku
 workspace. To check a real installation, run `just test-lsp-scheme-real`.
 Set `ERYX_TEST_SCHEME_LANGSERVER` to test a launcher outside your PATH.
