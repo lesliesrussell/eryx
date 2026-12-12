@@ -1114,14 +1114,30 @@ canonical extension APIs, recovery behavior and blocking-I/O boundaries.
 ## Installation, checks and license
 
 ```sh
-just install "$HOME/.local"
-just uninstall "$HOME/.local"
+just install
+just uninstall
 just test
 ```
 
-The optional install/uninstall argument defaults to `$PREFIX`, or `~/.local`
-when unset. The installer copies an isolated source tree into `PREFIX/lib/eryx` and links
-`PREFIX/bin/eryx`. Add that bin directory to PATH. Existing destinations are
+With `PREFIX` unset, `just install` installs the launcher at
+`~/.local/bin/eryx` and the runtime at `~/.local/lib/eryx`. Add `~/.local/bin`
+to PATH to run `eryx` from any directory. `just uninstall` removes that installation.
+
+To choose another installation prefix, pass it as a positional argument:
+
+```sh
+just install /some/prefix
+just uninstall /some/prefix
+```
+
+The recipe parameter is named `destination`, but it means the **installation
+prefix**, not the bin directory: `/some/prefix` produces
+`/some/prefix/bin/eryx` and `/some/prefix/lib/eryx`. Use `just install ~/.local`,
+not `just install ~/.local/bin`. The form `just install destination=...` is
+treated as a literal path, not a named argument. If no argument is supplied,
+the prefix defaults to `$PREFIX` when set, otherwise `~/.local`.
+
+Existing destinations are
 refused; uninstall verifies the installation marker and launcher before removing
 the managed tree. Runtime dependencies must already be available on PATH.
 
