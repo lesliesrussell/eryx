@@ -2,6 +2,10 @@ name: Publish Eryx website
 
 on:
   workflow_dispatch:
+  # Register workflow changes on new repositories. Publishing remains manual.
+  push:
+    paths:
+      - .github/workflows/pages.yml
 
 permissions:
   contents: read
@@ -12,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
