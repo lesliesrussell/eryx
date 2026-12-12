@@ -102,11 +102,23 @@
         <div>
           <p class="label section-label">Get started</p>
           <h2 id="install-title">OPEN A <em>terminal.</em></h2>
-          <p class="lede">Use Chez Scheme, Python 3, and ripgrep for the full terminal workbench. Scheme-langserver is optional.</p>
+          <p class="lede">Install with Homebrew on macOS, or run Eryx from source on macOS and Linux. Scheme-langserver is optional.</p>
+          <a class="source-link" href="https://github.com/lesliesrussell/eryx/releases">Source releases <span aria-hidden="true">↗</span></a>
           <a class="source-link" href="#quickstart" data-source>Quick start <span aria-hidden="true">↗</span></a>
         </div>
         <div class="install-code" id="quickstart">
-          <div class="install-bar"><span class="label">From a local checkout</span><button class="copy" type="button" data-copy="launch-code" hidden>Copy</button></div>
+          <div class="install-bar"><span class="label">macOS · Homebrew</span><button class="copy" type="button" data-copy="brew-code" hidden>Copy</button></div>
+          <pre><code id="brew-code">brew install lesliesrussell/tap/eryx
+eryx</code></pre>
+          <p>Run <kbd>M-x</kbd> <code>eryx-tutorial</code> to open the bundled tutorial.</p>
+          <details>
+            <summary>If Homebrew asks you to trust the formula</summary>
+            <p>Review the <a href="https://github.com/lesliesrussell/homebrew-tap/blob/main/Formula/eryx.rb">Eryx formula</a>, then run:</p>
+            <pre><code>brew tap lesliesrussell/tap
+brew trust --formula lesliesrussell/tap/eryx
+brew install lesliesrussell/tap/eryx</code></pre>
+          </details>
+          <div class="install-bar install-divider"><span class="label">From a local checkout</span><button class="copy" type="button" data-copy="launch-code" hidden>Copy</button></div>
           <pre><code id="launch-code">./eryx examples/development.ss</code></pre>
           <p>In Eryx, press <kbd>M-x</kbd>, enter <code>eval-buffer</code>, and press <kbd>Return</kbd>. Then run <kbd>M-x</kbd> <code>greet</code> to see the example in action.</p>
           <details>
@@ -117,7 +129,7 @@
             <pre><code>sudo apt install chezscheme python3 ripgrep</code></pre>
           </details>
           <details>
-            <summary>Install the launcher</summary>
+            <summary>Install the launcher from source</summary>
             <p>With <code>just</code> installed, run this from the checkout:</p>
             <pre><code>just install</code></pre>
             <p>The default launcher is <code>~/.local/bin/eryx</code>. Add <code>~/.local/bin</code> to your PATH to launch it anywhere.</p>

@@ -11,7 +11,28 @@ rendering while it runs.
 
 ## Quick start
 
-Install Chez Scheme for the editor, Python 3 for installation and background
+On macOS with Homebrew:
+
+```sh
+brew install lesliesrussell/tap/eryx
+eryx
+```
+
+Run **M-x eryx-tutorial** to try the bundled tutorial. Scheme-langserver is
+an optional separate installation. If Homebrew asks you to trust the formula,
+review [the formula in the tap](https://github.com/lesliesrussell/homebrew-tap/blob/main/Formula/eryx.rb)
+and trust just that formula:
+
+```sh
+brew tap lesliesrussell/tap
+brew trust --formula lesliesrussell/tap/eryx
+brew install lesliesrussell/tap/eryx
+```
+
+### Run from source
+
+Download a [source release](https://github.com/lesliesrussell/eryx/releases)
+or clone this repository. Install Chez Scheme for the editor, Python 3 for installation and background
 tools, and ripgrep for project search. Git and `diff` support the workbench's
 version control and comparison features. Scheme-langserver is optional.
 

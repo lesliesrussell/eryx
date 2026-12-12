@@ -15,23 +15,24 @@ steps.forEach(button => {
   });
 });
 
-const copy = document.querySelector("[data-copy]");
 if (navigator.clipboard && window.isSecureContext) {
-  copy.hidden = false;
-  copy.addEventListener("click", async () => {
-    const code = document.getElementById(copy.dataset.copy);
-    const status = document.querySelector("#copy-status");
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      copy.textContent = "Copied";
-      status.textContent = "Command copied.";
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(code);
-      const selection = getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      status.textContent = "Command selected. Use your copy shortcut.";
-    }
+  document.querySelectorAll("[data-copy]").forEach(copy => {
+    copy.hidden = false;
+    copy.addEventListener("click", async () => {
+      const code = document.getElementById(copy.dataset.copy);
+      const status = document.querySelector("#copy-status");
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copy.textContent = "Copied";
+        status.textContent = "Command copied.";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = "Command selected. Use your copy shortcut.";
+      }
+    });
   });
 }

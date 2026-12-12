@@ -85,6 +85,7 @@ h3 { font: 800 clamp(1.9rem, 3.4vw, 3.5rem)/.95 var(--display); }
 .install-grid { align-items: center; }
 .install-code { border: 1px solid var(--ink); background: var(--paper); box-shadow: .6rem .6rem 0 var(--ink); }
 .install-bar { border-bottom: 1px solid var(--ink); min-height: 3rem; }
+.install-divider { border-top: 1px solid var(--ink); }
 .copy { border: 1px solid var(--ink); background: transparent; padding: .3rem .6rem; }
 .copy:hover { background: var(--gold); }
 .install-code > pre { padding: 1.1rem; background: var(--ink); color: var(--paper); }
