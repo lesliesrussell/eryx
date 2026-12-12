@@ -16,13 +16,15 @@
              [original (and rename? (pair? (cdr records)) (cadr records))])
         (loop (if rename? (cddr records) (cdr records))
           (if (or (string-ends? ".eryx-lock" path) (and (string-find path ".eryx-" 0) (string-ends? ".tmp" path))) entries (cons (vector status path original) entries)))))))
-(define (git-status! . directory)
-  (let* ([directory (if (pair? directory) (car directory) (git-root))] [entries (git-status-entries directory)]
-         [text (string-append (format "Git status — ~a\ng refreshes; d worktree diff; D staged diff; s stages file; RET visits; q dismisses\n" (safe-text directory))
+(define (render-git-status! directory entries)
+  (let* ([text (string-append (format "Git status — ~a\ng refreshes; d worktree diff; D staged diff; s stages file; RET visits; q dismisses\n" (safe-text directory))
                  (apply string-append (map (lambda (entry) (format "~a ~a~a\n" (vector-ref entry 0) (safe-text (vector-ref entry 1))
                    (if (vector-ref entry 2) (string-append " ← " (safe-text (vector-ref entry 2))) ""))) entries)))]
          [document (workflow-popup! "*Git Status*" text 'git-status (line-position text 3))])
     (hashtable-set! git-status-contexts document (vector directory (list->vector entries)))))
+(define (git-status! . directory)
+  (let ([directory (if (pair? directory) (car directory) (git-root))])
+    (render-git-status! directory (git-status-entries directory))))
 (define (git-status-row)
   (let* ([context (hashtable-ref git-status-contexts active-document #f)] [index (- (cursor-row) 2)])
     (unless (and context (<= 0 index (- (vector-length (vector-ref context 1)) 1))) (error 'git "No file on this line"))
@@ -44,14 +46,20 @@
          [selected-path (and (> (length context) 1) (cadr context))]
          [paths (if selected-path (list selected-path)
                   (split-at-character (git-command directory (append '("diff" "--name-only" "-z" "--no-renames") (if cached? '("--cached") '()))) #\nul))]
-         [index (git-index-state directory)] [hunks '()] [patches '()] [row 2]
-         [header (format "Git ~a diff — ~a (disk/index; unsaved buffers are not staged)\nn/p hunks; s stage; u unstage; RET visits; g refreshes; q dismisses\n"
+         [index (git-index-state directory)]
+         [items (map (lambda (path) (vector path (git-file-diff directory path cached?)
+           (guard (condition [else ""]) (if cached? (git-command directory (list "show" (string-append ":" path)))
+             (read-text-file (string-append directory "/" path)))))) paths)])
+    (unless (string=? index (git-index-state directory)) (error 'git "Index changed while reading diffs; refresh"))
+    (render-git-diff! directory cached? selected-path index items)))
+(define (render-git-diff! directory cached? selected-path index items)
+  (let ([hunks '()] [patches '()] [row 2]
+        [header (format "Git ~a diff — ~a (disk/index; unsaved buffers are not staged)\nn/p hunks; s stage; u unstage; RET visits; g refreshes; q dismisses\n"
                     (if cached? "staged" "worktree") (safe-text directory))])
-    (for-each (lambda (path)
-      (let* ([patch (git-file-diff directory path cached?)] [lines (git-lines patch)]
+    (for-each (lambda (item)
+      (let* ([path (vector-ref item 0)] [patch (vector-ref item 1)] [lines (git-lines patch)]
              [first (let loop ([rest lines] [n 0]) (cond [(null? rest) #f] [(string-prefix? "@@ " (car rest)) n] [else (loop (cdr rest) (+ n 1))]))]
-             [source (guard (condition [else ""]) (if cached? (git-command directory (list "show" (string-append ":" path)))
-                        (read-text-file (string-append directory "/" path))))])
+             [source (vector-ref item 2)])
         (set! patches (append patches (list (cons path patch))))
         (when first
           (let ([file-header (apply string-append (map (lambda (line) (string-append line "\n")) (list-head lines first)))])
@@ -64,8 +72,7 @@
                         (set! hunks (append hunks (list (vector path (string-append file-header body) (+ row at) new old patch source))))
                         (loop tail (+ at n)))
                       (split (cdr tail) (cons (car tail) part) (+ n 1))))))))
-        (set! row (+ row (length lines))))) paths)
-    (unless (string=? index (git-index-state directory)) (error 'git "Index changed while reading diffs; refresh"))
+        (set! row (+ row (length lines))))) items)
     (let* ([text (string-append header (apply string-append (map (lambda (entry)
                     (apply string-append (map (lambda (line) (string-append (safe-text line) "\n")) (git-lines (cdr entry))))) patches)))]
            [document (workflow-popup! "*Git Diff*" text 'git-diff
@@ -105,18 +112,18 @@
     ((#\s) . "git-stage-file") ((#\return) . "git-visit-file") ((#\n) . "mode-next-row") ((#\p) . "mode-previous-row")))
   (workflow-mode! 'git-diff "Git Diff" '(((#\g) . "git-refresh-diff") ((#\s) . "git-stage-hunk") ((#\u) . "git-unstage-hunk")
     ((#\n) . "git-next-hunk") ((#\p) . "git-previous-hunk") ((#\return) . "git-visit-hunk")))
-  (register-command! "git-status" "Show local repository index/worktree status." (lambda () (git-status!)))
-  (register-command! "git-diff" "Show unstaged repository hunks." (lambda () (git-diff! #f)))
-  (register-command! "git-diff-staged" "Show staged repository hunks." (lambda () (git-diff! #t)))
-  (register-command! "git-status-diff" "Show this file's unstaged diff." (lambda () (let ([row (git-status-row)]) (git-diff! #f (car row) (vector-ref (cdr row) 1)))))
-  (register-command! "git-status-staged-diff" "Show this file's staged diff." (lambda () (let ([row (git-status-row)]) (git-diff! #t (car row) (vector-ref (cdr row) 1)))))
+  (register-command! "git-status" "Show local repository index/worktree status." (lambda () (git-status-async!)))
+  (register-command! "git-diff" "Show unstaged repository hunks." (lambda () (git-diff-async! #f)))
+  (register-command! "git-diff-staged" "Show staged repository hunks." (lambda () (git-diff-async! #t)))
+  (register-command! "git-status-diff" "Show this file's unstaged diff." (lambda () (let ([row (git-status-row)]) (git-diff-async! #f (car row) (vector-ref (cdr row) 1)))))
+  (register-command! "git-status-staged-diff" "Show this file's staged diff." (lambda () (let ([row (git-status-row)]) (git-diff-async! #t (car row) (vector-ref (cdr row) 1)))))
   (register-command! "git-stage-file" "Stage the selected file's current disk contents." (lambda () (let ([row (git-status-row)])
-    (git-command (car row) (list "add" "--" (vector-ref (cdr row) 1))) (git-status! (car row)))))
+    (git-status-async! (car row) (vector-ref (cdr row) 1)))))
   (register-command! "git-visit-file" "Visit the selected worktree path." (lambda () (let ([row (git-status-row)]) (open-file! (string-append (car row) "/" (vector-ref (cdr row) 1))))))
   (register-command! "git-refresh-diff" "Refresh this staged/worktree diff." (lambda () (let ([context (hashtable-ref git-diff-contexts active-document #f)])
-    (unless context (error 'git "Not a Git diff buffer")) (git-diff! (vector-ref context 1) (vector-ref context 0) (vector-ref context 4)))))
-  (register-command! "git-stage-hunk" "Stage only the selected text hunk after checking the preview." (lambda () (git-apply-hunk! #f)))
-  (register-command! "git-unstage-hunk" "Unstage only the selected text hunk, preserving worktree edits." (lambda () (git-apply-hunk! #t)))
+    (unless context (error 'git "Not a Git diff buffer")) (git-diff-async! (vector-ref context 1) (vector-ref context 0) (vector-ref context 4)))))
+  (register-command! "git-stage-hunk" "Stage only the selected text hunk after checking the preview." (lambda () (git-apply-hunk-async! #f)))
+  (register-command! "git-unstage-hunk" "Unstage only the selected text hunk, preserving worktree edits." (lambda () (git-apply-hunk-async! #t)))
   (register-command! "git-next-hunk" "Move to the next Git hunk." (lambda () (git-move-hunk! 1)))
   (register-command! "git-previous-hunk" "Move to the previous Git hunk." (lambda () (git-move-hunk! -1)))
   (register-command! "git-visit-hunk" "Visit the selected hunk's source snapshot." (lambda () (let* ([entry (git-hunk-at-point)] [context (car entry)] [hunk (cdr entry)]

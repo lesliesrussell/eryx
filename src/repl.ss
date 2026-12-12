@@ -60,21 +60,6 @@
         (document-ephemeral-set! document #t)
         (repl-append! document "\n;; New process; earlier input and output are retained above.\n")
         (repl-prompt! document))) documents))
-(define-state runtime-hook-bases (make-eq-hashtable))
-(define-state runtime-hook-installed (make-eq-hashtable))
-(define-state runtime-hook-layers (make-eq-hashtable))
-(define (install-runtime-hook! owner name build)
-  (let* ([current (top-level-value name)] [installed (hashtable-ref runtime-hook-installed name #f)]
-         [base (if (eq? current installed) (hashtable-ref runtime-hook-bases name current) current)]
-         [layers (hashtable-ref runtime-hook-layers name '())]
-         [layers (if (assq owner layers)
-                     (map (lambda (entry) (if (eq? owner (car entry)) (cons owner build) entry)) layers)
-                     (append layers (list (cons owner build))))])
-    (hashtable-set! runtime-hook-bases name base)
-    (hashtable-set! runtime-hook-layers name layers)
-    (let ([wrapped (fold-left (lambda (procedure layer) ((cdr layer) procedure)) base layers)])
-      (hashtable-set! runtime-hook-installed name wrapped)
-      (set-top-level-value! name wrapped))))
 (define (install-repl-hook! name build) (install-runtime-hook! 'repl name build))
 (install-repl-hook! 'log-evaluation!
   (lambda (base)

@@ -47,6 +47,8 @@
   (when (top-level-bound? 'service-extension-operation!) (service-extension-operation!))
   (when (top-level-bound? 'service-project-jobs!) (service-project-jobs!))
   (when (top-level-bound? 'service-regexp-work!) (service-regexp-work!))
+  (when (top-level-bound? 'service-process-work!) (service-process-work!))
+  (when (top-level-bound? 'service-system-clipboard!) (service-system-clipboard!))
   (service-module-reload!)
   (service-project-check!)
   (service-debugger-evaluation!)

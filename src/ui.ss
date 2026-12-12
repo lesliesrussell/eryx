@@ -267,6 +267,8 @@
                                  [(char-ready?) (reader)]
                                  [(macro-work-ready?) (cons 'macro-event (next-macro-event!))]
                                  [(or (and (top-level-bound? 'directory-operation-ready?) (directory-operation-ready?))
+                                      (and (top-level-bound? 'clipboard-work-ready?) (clipboard-work-ready?))
+                                      (and (top-level-bound? 'process-work-ready?) (process-work-ready?))
                                       (and (top-level-bound? 'regexp-work-ready?) (regexp-work-ready?))
                                       (and (top-level-bound? 'lsp-work-ready?) (lsp-work-ready?))
                                       (and (top-level-bound? 'semantic-work-ready?) (semantic-work-ready?))
@@ -293,6 +295,7 @@
                       (lambda () (set! macro-dispatching? #f)))))
                 (loop))))
           (lambda ()
+            (when (top-level-bound? 'cancel-process-work!) (cancel-process-work!))
             (when (top-level-bound? 'language-servers) (for-each lsp-stop! language-servers))
             (if (top-level-bound? 'cancel-all-workspace-jobs!) (cancel-all-workspace-jobs!)
                 (when (top-level-bound? 'cancel-project-jobs!) (cancel-project-jobs!)))

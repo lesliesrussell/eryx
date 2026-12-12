@@ -9,6 +9,7 @@ default:
 test: test-scheme test-terminal test-recovery test-install test-protocol
 
 test-scheme:
+    chez --script tests/process_work.ss
     chez --script tests/everyday_init.ss
     chez --script tests/directory_operations.ss
     chez --script tests/regexp.ss
@@ -29,6 +30,7 @@ test-scheme:
     chez --script tests/evolution.ss
 
 test-terminal:
+    python3 tests/process_terminal.py
     python3 tests/terminal.py
     python3 tests/rename_terminal.py
     python3 tests/parity_terminal.py
@@ -48,6 +50,7 @@ test-install:
     python3 tests/install.py
 
 test-protocol:
+    python3 tests/process_work.py
     python3 tests/lsp_transport.py
     python3 tests/text_regexp.py
     python3 tests/file_operations.py

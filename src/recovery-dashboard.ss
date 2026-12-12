@@ -74,6 +74,6 @@
   (register-command! "recovery-compare-version" "Compare current text with the selected captured version."
     (lambda () (let* ([row (recovery-dashboard-row)] [version (cdr row)] [document (vector-ref (car row) 0)])
       (unless (vector-ref version 2) (error 'recovery "This snapshot is invalid"))
-      (let ([diff (workflow-diff (document-text document) (vector-ref version 2) "current buffer" (vector-ref version 0))])
-        (workflow-popup! "*Recovery Diff*" (if (string=? diff "") "Versions are identical.\n" diff) 'special)))))
+      (workflow-diff-async! (document-text document) (vector-ref version 2) "current buffer" (vector-ref version 0)
+        (lambda (diff) (workflow-popup! "*Recovery Diff*" (if (string=? diff "") "Versions are identical.\n" diff) 'special))))))
   (register-command! "recovery-restore-version" "Restore a reviewed version as one undoable buffer edit, without saving." restore-dashboard-version!))

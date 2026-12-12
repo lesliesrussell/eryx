@@ -26,24 +26,14 @@
   (with-edit-group!
     (lambda ()
       (insert! (if clipboard-reader (clipboard-reader) clipboard-text)))))
+(define-state system-clipboard-enabled? #f)
 (define (configure-system-clipboard!)
-  (unless (equal? (getenv "ERYX_CLIPBOARD") "internal")
-    (when (and (file-exists? "/usr/bin/pbcopy") (file-exists? "/usr/bin/pbpaste"))
-      (set! clipboard-writer
-        (lambda (text)
-          (let-values ([(to from errors pid)
-                        (open-process-ports "/usr/bin/pbcopy" 'block (native-transcoder))])
-            (display text to) (close-port to)
-            (get-string-all from) (close-port from)
-            (close-port errors))))
-      (set! clipboard-reader
-        (lambda ()
-          (let-values ([(to from errors pid)
-                        (open-process-ports "/usr/bin/pbpaste" 'block (native-transcoder))])
-            (close-port to)
-            (let ([text (get-string-all from)])
-              (close-port from) (close-port errors)
-              (if (eof-object? text) "" text))))))))
+  (set! system-clipboard-enabled?
+    (and (not (equal? (getenv "ERYX_CLIPBOARD") "internal"))
+         (file-exists? "/usr/bin/pbcopy") (file-exists? "/usr/bin/pbpaste")))
+  (when system-clipboard-enabled?
+    (set! clipboard-reader #f)
+    (set! clipboard-writer queue-system-clipboard-write!)))
 (define (string-find text needle start)
   (and (> (string-length needle) 0)
        (let loop ([i (max 0 start)])

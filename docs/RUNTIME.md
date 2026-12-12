@@ -12,12 +12,13 @@ they do not serialize the live heap.
 | Text and grouped undo | `replace-range!`, `with-edit-group!`, `undo!`; `core.ss`, `text.ss`, `model.ss` |
 | Commands and keys | `register-command!`, `bind-key!`, `bind-mode-key!`; `commands.ss`, `modes.ss`, `customization.ss` |
 | Owned hooks and UI | `add-editor-hook!`, `register-ui-provider!`, `define-buffer-view!`; `components.ss` |
-| Runtime procedure composition | `install-runtime-hook! owner name builder`; `repl.ss` |
+| Runtime procedure composition | `install-runtime-hook! owner name builder`; `runtime-hooks.ss` |
 | Source reading and locations | `read-source`, `visit-source!`; `language.ss` |
 | Binding identity | `prepare-binding-unit`, `walk-binding-unit!`; `bindings.ss` |
 | Import/export edges and capture | `link-binding-project!`, `binding-project-edits`; `binding-project.ss` |
 | Rename interaction and analysis scheduling | `request-binding-rename!`, `service-semantic-project!`; `semantic.ss` |
 | Multi-buffer mutation | `apply-edit-batch!`, `undo-edit-batch!`; `edit-batch.ss` |
+| Interactive process snapshots and completion | `start-process-work!`, `service-process-work!`; `process-work.ss`, `scripts/process_work.py` |
 | External long-running commands | `project-command! command kind`; `jobs.ss`, `scripts/job.py` |
 | Evaluation and tests | `evaluate-text!`, `run-live-tests!`; `evaluation.ss`, `live-tests.ss` |
 
@@ -30,7 +31,10 @@ not be necessary.
 Use named registration APIs for extensions: ownership allows disabling a package
 without removing a later user override. Runtime hook installation is keyed by
 owner and target and replaces that owner's layer on reload. A builder accepts
-the preceding procedure and returns its replacement. Do not capture an old global
+the preceding procedure and returns its replacement. Registration builds and validates all procedure layers before publishing registry
+changes. A throwing builder or a non-procedure result leaves the prior registration
+and target intact; side effects performed by a builder itself cannot be undone.
+Do not capture an old global
 procedure in an ad hoc wrapper that accumulates on every reload.
 
 `define-state` preserves an existing value. Nongenerative record identities must
@@ -38,6 +42,12 @@ remain compatible across reloads; changing a record layout requires a new identi
 and an explicit migration. The bootstrap order and conservative reload chain are
 not a semantic dependency graph. Source caches use document table identity and
 retained source snapshots; a source location may refer to old evaluated text.
+
+Text equality belongs to `text.ss`; core dirty checks and all-buffer recovery checks
+compare piece ranges without materializing compatibility strings. Buffer activation
+is defined by `windows.ss`, including window dedication, history and point handling.
+These operations have one owning implementation rather than later renderer/window
+modules replacing simpler bootstrap definitions.
 
 ## Protected recovery kernel
 
@@ -67,9 +77,10 @@ operation on each idle tick. Workspace switches also cancel it.
 | --- | --- |
 | Arbitrary `system`, port reads and FFI in evaluated code | Can block the shared thread. Fuel and C-g cannot preempt a foreign call. Use `project-command!` for external commands. |
 | Compiler/tests/grep jobs | Supervised subprocess; incremental nonblocking output reads, output cap, cancellation and historical report on restart. |
-| Git, diff, package hashing (`workflow-run`) | Synchronous subprocesses. Intended for finite local operations; slow executables or filesystems can stall input. |
+| Interactive Git status/diff/staging, buffer/file comparisons and recovery comparisons | Supervised worker with completion callbacks, cancellation and bounded process output. Git mutation rechecks the reviewed index/patch in the worker. |
+| Explicit batch helpers (`workflow-run`, `git-command`, `git-status!`, `git-diff!`), package hashing | Synchronous APIs retained for batch scripts and existing package activation. Calling these directly from user code can still stall input; interactive Git commands use their `-async!` adapters. |
 | Project enumeration and source reads | Filesystem work can block despite sliced Scheme parsing. Avoid slow remote trees. |
-| Clipboard (`pbcopy`/`pbpaste`) | Synchronous OS boundary; internal clipboard avoids this dependency. |
+| System clipboard (`pbcopy`/`pbpaste`) | Queued worker operations, serialized/coalesced writes and guarded asynchronous reads. Internal clipboard remains immediate. Custom reader/writer procedures are user code and may block. |
 | Save/session/autosave/recovery | Synchronous, conflict-checked local filesystem operations; atomic rename protects complete contents, not latency. |
 | Terminal setup/restore | Synchronous `stty` and tty operations are part of entering/leaving the protected loop. |
 
@@ -77,6 +88,36 @@ This is an explicit limitation of a shared native Chez image. Tests isolate edit
 state; they are not a security sandbox. Binding rollback restores eligible existing
 values and owned registrations; syntax, newly introduced names, object mutations,
 external effects and FFI cannot be generally undone.
+
+## Supervised interactive process work
+
+`process-work.ss` submits JSON snapshots to `scripts/process_work.py` through the
+existing supervised job lifecycle. `async-workflows.ss` adapts Git and diff
+commands; `async-clipboard.ss` adapts ordinary yank/paste and minibuffer paste.
+Results are read as Scheme data and callbacks run on the editor thread. Request
+and response mailboxes are removed after completion or cancellation. Each
+subprocess has a 15-second wall-clock limit and a combined stdout/stderr limit of
+2,000,000 bytes. Clipboard subprocesses use two seconds. Oversized results fail
+rather than silently supplying a partial patch or clipboard value. Multi-command
+Git operations may take more than 15 seconds in total and remain cancellable.
+
+C-g, workspace switches, emergency recovery and editor shutdown cancel pending
+process callbacks and signal their supervised jobs. Cancellation also terminates
+worker subprocess groups, including descendants retaining pipes. A Git index
+mutation may already have committed before cancellation; refresh status to inspect
+it. Cancellation does not undo external effects.
+
+Git commands allow one pending operation at a time. Reviewed hunk staging verifies
+the index and full file patch before checking/applying the selected hunk; Git owns
+its index lock. Completed views preserve the user's selection if the user moved or
+edited while waiting. Comparisons retain captured source snapshots. Clipboard
+pastes refuse a changed buffer/table, point, mark, window or minibuffer input, and
+preserve numeric yank arguments and rectangle behavior. Copy/kill updates the
+internal kill ring immediately; pending OS writes coalesce to the latest text.
+
+This removes subprocess waits from these interactive paths, not all synchronous
+I/O. Project enumeration, file reads/stat calls, package hashing, persistence,
+terminal entry/exit and arbitrary user FFI still cross synchronous boundaries.
 
 ## Parity foundation additions
 

@@ -204,7 +204,10 @@ Search highlights matches as you type, repeats with C-s/C-r, and wraps. RET
 accepts the match. C-g cancels and restores the starting position. The macOS
 clipboard uses `pbcopy`/`pbpaste`; set `ERYX_CLIPBOARD=internal` to use only the
 kill ring and internal clipboard. Other platforms use the internal fallback
-unless you install `clipboard-reader` and `clipboard-writer` procedures.
+unless you install `clipboard-reader` and `clipboard-writer` procedures. macOS
+clipboard operations run in cancellable workers. Copy/kill updates the internal
+kill ring immediately; a pending system paste is refused if its buffer, point,
+selection or prompt changes before the clipboard arrives.
 Terminal bracketed paste preserves source text as one edit.
 
 ## Scheme development
@@ -699,6 +702,12 @@ stages a working-tree hunk, and `u` unstages a staged hunk. Index and diff
 changes invalidate stale hunks. These commands use disk and index contents;
 save buffer edits before staging them. Added, deleted, binary and mode-changing
 files require whole-file staging. Git must be available on PATH.
+
+Interactive Git and buffer/recovery comparisons run in background workers. C-g
+cancels pending work; typing remains available while external tools run. A Git
+mutation may already have completed when cancelled, so refresh status to inspect
+its outcome. Each external command has a 15-second limit and a 2 MB combined
+output limit; oversized results are refused. Clipboard commands use two seconds.
 
 `M-x recovery-dashboard` compares the current buffer, saved baseline, disk,
 autosave and session versions, including concurrent-session forks. `RET` opens

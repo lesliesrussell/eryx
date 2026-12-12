@@ -13,8 +13,12 @@
       (if (and (< end (string-length text)) (char-numeric? (string-ref text end))) (loop (+ end 1))
         (string->number (substring text (+ at (string-length prefix)) end)))))))
 (define (show-buffer-diff! left right . refresh)
-  (let* ([diff (workflow-diff (vector-ref left 1) (vector-ref right 1) (safe-text (vector-ref left 0)) (safe-text (vector-ref right 0)))]
-         [header (format "Buffer diff: ~a → ~a\nn/p hunks; RET right source; o left source; g refreshes; q dismisses\n"
+  (let ([render (lambda (diff) (render-buffer-diff! left right refresh diff))])
+    (if (inside-hook-engine?)
+        (workflow-diff-async! (vector-ref left 1) (vector-ref right 1) (safe-text (vector-ref left 0)) (safe-text (vector-ref right 0)) render)
+        (render (workflow-diff (vector-ref left 1) (vector-ref right 1) (safe-text (vector-ref left 0)) (safe-text (vector-ref right 0)))))))
+(define (render-buffer-diff! left right refresh diff)
+  (let* ([header (format "Buffer diff: ~a → ~a\nn/p hunks; RET right source; o left source; g refreshes; q dismisses\n"
                    (safe-text (vector-ref left 0)) (safe-text (vector-ref right 0)))]
          [text (string-append header (if (string=? diff "") "No differences.\n" diff))]
          [hunks (filter (lambda (item) item) (map (lambda (line row) (and (string-prefix? "@@ " line)

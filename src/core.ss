@@ -3,7 +3,7 @@
 (define-state status "C-h b bindings | M-x commands | C-g cancel")
 (define-state running? #t)
 
-(define (dirty?) (not (string=? buffer saved-buffer)))
+(define (dirty?) (not (table-text=? (document-table active-document) saved-buffer)))
 (define (message! text) (set! status text))
 (define edit-kind (make-parameter 'edit))
 (define suppress-checkpoint? (make-parameter #f))

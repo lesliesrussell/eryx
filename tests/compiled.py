@@ -6,7 +6,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 environment = dict(os.environ, ERYX_ROOT=str(root))
-for name in ("core", "eryx", "parity", "everyday_init"):
+for name in ("core", "eryx", "parity", "everyday_init", "process_work"):
     source = (root / f"tests/{name}.ss").read_text()
     assert '(load "src/bootstrap.ss")' in source
     source = source.replace('(load "src/bootstrap.ss")', '(load "build/runtime.so")', 1)

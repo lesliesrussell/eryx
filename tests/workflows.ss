@@ -108,6 +108,11 @@
   (vector->list (vector-ref (hashtable-ref recovery-dashboards active-document #f) 2))))
 (move! (line-position buffer 5))
 (execute-command! "recovery-compare-version")
+(let loop ([attempt 0])
+  (service-project-jobs!) (service-process-work!)
+  (when (pair? process-work-items)
+    (when (> attempt 1000) (error 'test "Recovery diff did not finish"))
+    (sleep (make-time 'time-duration 10000000 0)) (loop (+ attempt 1))))
 (check "recovery comparison is a separate read-only diff" (and (string=? (document-name active-document) "*Recovery Diff*") (buffer-read-only? active-document)))
 ;; Git worktree/index separation and individual hunk staging in an isolated repo.
 (define repository (string-append directory "/git")) (ensure-directory! repository)

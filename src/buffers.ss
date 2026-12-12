@@ -32,11 +32,7 @@
           [(char=? (string-ref text i) #\/) (loop (+ i 1) (+ i 1) (cons (substring text start i) parts))]
           [else (loop (+ i 1) start parts)])))
 (define (remember-document!) (void)) ; compatibility: records are already current
-(define (activate-document! document)
-  (unless (memq document documents) (error 'buffer "Document is not open"))
-  (end-edit-group!)
-  (set! active-document document)
-  (set! evaluation-highlight #f))
+;; activate-document! is owned by windows.ss; startup calls run after bootstrap.
 (define (new-document! name text path)
   (let ([document (make-editor-document (unique-buffer-name name #f) path text)])
     (set! documents (append documents (list document)))
@@ -88,7 +84,7 @@
   (remember-document!)
   (for-each
     (lambda (document)
-      (if (string=? (document-text document) (document-saved document))
+      (if (table-text=? (document-table document) (document-saved document))
           (when (member (recovery-path document) recovery-written) (remove-recovery! document))
           (begin
             (ensure-directory! state-directory)
@@ -138,7 +134,7 @@
     (activate-document! document)))
 (define (any-dirty?)
   (remember-document!)
-  (exists (lambda (document) (not (string=? (document-text document) (document-saved document))))
+  (exists (lambda (document) (not (table-text=? (document-table document) (document-saved document))))
           documents))
 (define (disk-changed?)
   (and filename
@@ -200,7 +196,7 @@
                    (equal? path (document-path document)) (eq? table (document-table document)))
         (error 'revert-buffer "Buffer changed while confirmation was pending; try again"))
       (reload-file!))
-    (if (string=? (document-text document) (document-saved document)) (revert!)
+    (if (table-text=? (document-table document) (document-saved document)) (revert!)
         (begin-prompt! (format "Discard edits and revert ~a from disk? (yes or no) " (document-name document))
           (lambda (answer)
             (if (member answer '("yes" "y")) (revert!) (message! "Revert cancelled")))
