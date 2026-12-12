@@ -115,9 +115,13 @@ pastes refuse a changed buffer/table, point, mark, window or minibuffer input, a
 preserve numeric yank arguments and rectangle behavior. Copy/kill updates the
 internal kill ring immediately; pending OS writes coalesce to the latest text.
 
-This removes subprocess waits from these interactive paths, not all synchronous
-I/O. Project enumeration, file reads/stat calls, package hashing, persistence,
-terminal entry/exit and arbitrary user FFI still cross synchronous boundaries.
+Interactive file finding, index refresh, and project rename preparation enumerate
+files through the worker. Index refresh also checks metadata and reads changed disk
+sources in the worker. A scan permits up to 16 MiB of new source bytes and fails
+if a source changes during the read. Open buffers supply the editor text, while
+rename retains the separately captured disk baseline and verifies it before apply.
+Direct batch indexing, explicit file operations, package hashing, persistence,
+terminal entry and exit, and user FFI remain synchronous.
 
 ## Parity foundation additions
 

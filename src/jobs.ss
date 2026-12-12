@@ -23,8 +23,8 @@
                                (string=? name (project-job-name job)))) project-jobs) (unique-buffer-name name #f) name)]
          [display-command (if (pair? display-command) (car display-command) command)]
          [status-path (string-append job-directory "/status")]
-         [document (if (eq? kind 'background)
-           (let ([doc (make-editor-document name #f "")]) (document-ephemeral-set! doc #t) (set! documents (append documents (list doc))) doc)
+         [document (if (memq kind '(background transient))
+           (let ([doc (make-editor-document name #f "")]) (document-ephemeral-set! doc #t) (unless (eq? kind 'transient) (set! documents (append documents (list doc)))) doc)
            (popup-text! name (format "~a: running — ~a\n~a\n" name display-command directory)))]
          [shell (string-append "exec python3 " (shell-quote (string-append root "/scripts/job.py")) " "
                   (shell-quote directory) " " (shell-quote command) " " (shell-quote status-path) " 2>&1")])
@@ -43,7 +43,7 @@
         (when (memq kind '(grep literal-grep))
           (let ([window (find (lambda (w) (eq? document (editor-window-document w))) (window-leaves window-root))])
             (when window (select-window! window))))
-        (message! (string-append "Started " name "; M-x cancel-project-job cancels")) job))))
+        (unless (eq? kind 'transient) (message! (string-append "Started " name "; M-x cancel-project-job cancels"))) job))))
 (define (project-command! command kind)
   (when (string=? command "") (error 'project-command "Enter a command"))
   (set! project-command-history (cons command (remove command project-command-history)))
@@ -152,8 +152,10 @@
           (document-point-set! document (+ 1 (or (string-find text "\n" (+ 1 (or (string-find text "\n" 0) 0))) 0)))
           (for-each (lambda (window) (when (eq? document (editor-window-document window))
                                      (editor-window-point-set! window (document-point document)))) (window-leaves window-root)))
-        (update-job-buffer! job))
-    (message! (format "~a ~a (exit ~a)" (project-job-name job) (project-job-state job) code))))
+        (unless (eq? (project-job-kind job) 'transient) (update-job-buffer! job)))
+    (if (eq? (project-job-kind job) 'transient)
+        (set! project-jobs (remq job project-jobs))
+        (message! (format "~a ~a (exit ~a)" (project-job-name job) (project-job-state job) code)))))
 (define (service-project-jobs!)
   (for-each (lambda (job)
     (when (memq (project-job-state job) '(running cancelling))
@@ -166,7 +168,7 @@
                 (append-job-bytes! job bytes #f))
             (set! changed? #t)))
         (cond [(and (project-job-eof job) (file-exists? (project-job-status-path job))) (finish-project-job! job)]
-              [(and changed? (not (= previous-length (string-length (project-job-raw job)))))
+              [(and (not (eq? (project-job-kind job) 'transient)) changed? (not (= previous-length (string-length (project-job-raw job)))))
                (let* ([now (current-time 'time-monotonic)]
                       [ms (+ (* (time-second now) 1000) (quotient (time-nanosecond now) 1000000))])
                  (when (>= (- ms (hashtable-ref project-job-paint-times job 0)) 100)

@@ -1,7 +1,7 @@
 ;; Completion callbacks run on the editor thread, after supervised jobs are drained.
 (define-state process-work-reaping '())
-(define-state process-work-items '()) ; job, result mailbox, callback, origin workspace
-(define (start-process-work! name request callback)
+(define-state process-work-items '()) ; job, result mailbox, callback, origin workspace, failure cleanup
+(define (start-process-work! name request callback . options)
   (let* ([directory (absolute-path (job-directory!))]
          [input (string-append directory "/request.json")] [output (string-append directory "/result.scm")]
          [text (json-text request)])
@@ -9,8 +9,8 @@
     (atomic-write! input text)
     (let ([job (start-project-job! name
       (string-append "python3 " (shell-quote (absolute-path (string-append root "/scripts/process_work.py")))
-        " " (shell-quote input) " " (shell-quote output)) 'background (project-root) '() directory name)])
-      (set! process-work-items (cons (vector job output callback current-workspace-root) process-work-items))
+        " " (shell-quote input) " " (shell-quote output)) (if (and (pair? options) (pair? (cdr options)) (cadr options)) 'transient 'background) (project-root) '() directory name)])
+      (set! process-work-items (cons (vector job output callback current-workspace-root (if (pair? options) (car options) void)) process-work-items))
       job)))
 (define (process-work-ready?)
   (exists (lambda (item) (not (memq (project-job-state (vector-ref item 0)) '(running cancelling)))) (append process-work-items process-work-reaping)))
@@ -27,7 +27,7 @@
       (let ([job (vector-ref item 0)])
         (when (eq? (project-job-state job) 'running)
           (project-job-state-set! job 'cancelling) (native-signal (project-job-pid job) 15)))) items)
-    (for-each clean-process-mailbox! items)))
+    (for-each (lambda (item) ((vector-ref item 4)) (clean-process-mailbox! item)) items)))
 (define (service-process-work!)
   (for-each (lambda (item)
     (unless (memq (project-job-state (vector-ref item 0)) '(running cancelling))
@@ -37,14 +37,16 @@
     (let ([job (vector-ref item 0)])
       (unless (memq (project-job-state job) '(running cancelling))
         (set! process-work-items (remq item process-work-items))
-        (guard (condition [else (report-error! condition)])
-          (when (and (not (eq? (project-job-state job) 'cancelled)) (equal? current-workspace-root (vector-ref item 3)))
+        (guard (condition [else ((vector-ref item 4)) (report-error! condition)])
+          (if (and (not (eq? (project-job-state job) 'cancelled)) (equal? current-workspace-root (vector-ref item 3)))
+            (begin
             (unless (eq? (project-job-state job) 'complete) (error 'process "Worker failed; see its job buffer"))
             (unless (file-exists? (vector-ref item 1)) (error 'process "Worker exited without a result"))
             (let* ([data (read-state-datum (vector-ref item 1))] [failure (json-get data "error")])
               (delete-file (vector-ref item 1))
               (when failure (error 'process failure))
-              ((vector-ref item 2) data))))
+              ((vector-ref item 2) data)))
+            ((vector-ref item 4))))
         (clean-process-mailbox! item)))) process-work-items))
 (install-runtime-hook! 'process-work 'cancel-development-workflows!
   (lambda (base) (lambda () (cancel-process-work!) (base))))

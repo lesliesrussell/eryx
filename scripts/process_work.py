@@ -5,6 +5,7 @@ from pathlib import Path
 import selectors
 import signal
 import subprocess
+import stat
 import sys
 import tempfile
 import time
@@ -85,11 +86,55 @@ def file_diff(directory, path, cached):
                *(['--cached'] if cached else []), '--', path)
 
 
+def index_snapshot_timeout(_signum, _frame):
+    raise TimeoutError("Index snapshot timed out")
+
+
+def index_snapshots(paths, known):
+    """Return regular file snapshots, omitting bytes whose metadata still matches."""
+    rows = []
+    remaining = 16 * 1024 * 1024
+    for path in paths:
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except FileNotFoundError:
+            rows.append([path, False, False])
+            continue
+        with os.fdopen(fd, 'rb') as source:
+            before = os.fstat(source.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError(f'Index source is not a regular file: {path}')
+            def key(info):
+                return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns]
+            stamp = key(before)
+            if known.get(path) == stamp:
+                text = False
+            else:
+                if before.st_size > remaining:
+                    raise ValueError('Index snapshot exceeds its size limit')
+                raw = source.read(before.st_size + 1)
+                remaining -= len(raw)
+                if remaining < 0:
+                    raise ValueError('Index snapshot exceeds its size limit')
+                text = raw.decode('utf-8')
+            if key(os.stat(path)) != stamp or key(os.fstat(source.fileno())) != stamp:
+                raise ValueError(f'Index source changed during scan: {path}')
+            rows.append([path, stamp, text])
+    return rows
+
+
 def work(request):
     operation = request['operation']
     directory = request['directory']
     if operation == 'run':
         return {'text': run(directory, request['arguments'], request.get('accepted', [0]), request.get('input'), min(TIMEOUT, max(.1, request.get('timeout', TIMEOUT))))}
+    if operation == 'index-snapshots':
+        signal.signal(signal.SIGALRM, index_snapshot_timeout)
+        signal.alarm(TIMEOUT)
+        try:
+            return {'rows': index_snapshots(request['paths'], request['known'])}
+        finally:
+            signal.alarm(0)
     if operation == 'diff':
         with tempfile.TemporaryDirectory() as temporary:
             a, b = Path(temporary) / 'before', Path(temporary) / 'after'

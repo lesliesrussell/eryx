@@ -5,13 +5,18 @@
 (define (semantic-identifier text)
   (let* ([port (open-input-string text)] [name (read port)])
     (unless (and (symbol? name) (eof-object? (read port))) (error 'rename "Enter one Scheme identifier")) name))
-(define (semantic-unit-target unit edits)
+(define (semantic-unit-target unit edits . snapshots)
   (let* ([document (binding-unit-document unit)] [path (and (or (not document) (document-path document)) (binding-unit-path unit))]
-         [exists? (and path (file-exists? path))] [disk (and exists? (read-text-file path))])
+         [reviewed (and (pair? snapshots) (car snapshots))]
+         [entry (and path reviewed (hashtable-ref reviewed path #f))]
+         [exists? (and path (if reviewed (and entry (car entry)) (file-exists? path)))]
+         [disk (and exists? (if reviewed (cdr entry) (read-text-file path)))])
+    (when (and path reviewed (not entry))
+      (error 'bindings "Source was outside the project snapshot; select its project first" path))
     (when (and (not document) (not (equal? disk (binding-unit-text unit)))) (error 'bindings "Disk source changed during analysis; try again" path))
     (make-edit-target document path (binding-unit-text unit) disk (and exists? #t) edits)))
-(define (capture-semantic-project! project)
-  (let ([snapshots (map (lambda (unit) (semantic-unit-target unit '())) (binding-project-units project))])
+(define (capture-semantic-project! project . disk)
+  (let ([snapshots (map (lambda (unit) (apply semantic-unit-target unit '() disk)) (binding-project-units project))])
     (hashtable-set! semantic-project-snapshots project snapshots) project))
 (define (cancel-semantic-project!) (set! semantic-project-operation #f))
 (define (semantic-work-ready?) (and semantic-project-operation (not active-evaluation) (not (live-tests-running?)) (not extension-operation)))
@@ -33,15 +38,22 @@
   (let ([table (document-table document)])
     (queue-project-index-query! (lambda (directory cache)
       (unless (and (memq document documents) (eq? table (document-table document))) (error 'bindings "Origin buffer changed or closed during indexing"))
-      (let* ([inputs (map (lambda (path) (let* ([entry (hashtable-ref cache path #f)] [doc (workflow-document path)])
-                (vector path (vector-ref entry 1) doc))) (sort string<? (vector->list (hashtable-keys cache))))]
+      (let* ([disk (current-index-disk-snapshots)]
+             [paths (sort string<? (vector->list (hashtable-keys (or disk cache))))]
+             [inputs (filter-map (lambda (path)
+                (let ([doc (workflow-document path)])
+                  (if disk
+                      (let ([entry (hashtable-ref disk path #f)])
+                        (and (or doc (car entry))
+                             (vector path (if doc (document-text doc) (cdr entry)) doc)))
+                      (vector path (vector-ref (hashtable-ref cache path #f) 1) doc)))) paths)]
              [path (or (document-path document) (document-name document))]
              [inputs (if (exists (lambda (input) (string=? path (vector-ref input 0))) inputs) inputs
                          (cons (vector path (document-text document) document) inputs))])
         (set! semantic-project-operation (vector
           (make-engine (lambda ()
             (capture-semantic-project! (link-binding-project! (map (lambda (input)
-              (prepare-binding-unit (vector-ref input 1) (vector-ref input 2) (vector-ref input 0))) inputs)))))
+              (prepare-binding-unit (vector-ref input 1) (vector-ref input 2) (vector-ref input 0))) inputs)) disk)))
           (lambda (project)
             (unless (and (memq document documents) (eq? table (document-table document))) (error 'bindings "Origin changed during analysis; no edits applied"))
             (callback project)) 0))

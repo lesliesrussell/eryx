@@ -26,6 +26,23 @@ class ProcessWork(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'exited 2'):
             worker.run('.', [sys.executable, '-c', 'raise SystemExit(2)'])
 
+    def test_index_snapshots_reuse_unchanged_bytes_and_detect_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'source.ss'
+            path.write_text('one', encoding='utf-8')
+            name = str(path)
+            _, stamp, text = worker.index_snapshots([name], {})[0]
+            self.assertEqual(text, 'one')
+            self.assertEqual(worker.index_snapshots([name], {name: stamp}), [[name, stamp, False]])
+            replacement = path.with_suffix('.tmp')
+            replacement.write_text('two', encoding='utf-8')
+            replacement.replace(path)
+            _, updated_stamp, text = worker.index_snapshots([name], {name: stamp})[0]
+            self.assertNotEqual(updated_stamp, stamp)
+            self.assertEqual(text, 'two')
+            path.unlink()
+            self.assertEqual(worker.index_snapshots([name], {name: stamp}), [[name, False, False]])
+
     def test_diff_labels_and_no_newline(self):
         data = worker.work(dict(operation='diff', directory='.', before='one', after='two', beforeLabel='left', afterLabel='right'))
         self.assertIn('--- left', data['text'])

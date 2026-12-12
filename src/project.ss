@@ -42,15 +42,32 @@
           [(char=? (string-ref text i) separator)
            (loop (+ i 1) (+ i 1) (cons (substring text start i) parts))]
           [else (loop (+ i 1) start parts)])))
+(define project-file-arguments
+  '("rg" "--files" "--hidden" "--null" "--glob" "!.git" "--glob" "!.DS_Store"
+    "--glob" "!*.eryx-lock" "--glob" "!*.eryx-*.tmp"))
+(define (decode-project-files output)
+  (sort string<? (split-at-character output #\nul)))
 (define (project-files . requested-directory)
-  (let* ([directory (if (pair? requested-directory) (car requested-directory) (project-root))]
-         [output (run-project-command (string-append "cd " (shell-quote directory)
-                   " && rg --files --hidden --null --glob '!.git' --glob '!.DS_Store' --glob '!*.eryx-lock' --glob '!*.eryx-*.tmp'"))])
-    (sort string<? (split-at-character output #\nul))))
+  (let ([directory (if (pair? requested-directory) (car requested-directory) (project-root))])
+    (decode-project-files (run-project-command
+      (apply string-append "cd " (shell-quote directory) " &&"
+        (map (lambda (argument) (string-append " " (shell-quote argument))) project-file-arguments))))))
+(define (scan-project-files! directory callback . on-failure)
+  (apply start-process-work! "*Project Scan*"
+    (list (cons "operation" "run") (cons "directory" directory)
+      (cons "arguments" (list->vector project-file-arguments)) (cons "accepted" '#(0 1)))
+    (lambda (data) (callback (decode-project-files (json-get data "text"))))
+    on-failure))
 (define (project-find-file!)
-  (let ([directory (project-root)] [files (project-files)])
-    (begin-prompt! "Find project file: "
-      (lambda (name) (open-file! (if (path-absolute? name) name (string-append directory "/" name)))) files '())))
+  (let ([directory (project-root)] [document active-document]
+        [window selected-window] [point cursor] [table (document-table active-document)])
+    (scan-project-files! directory
+      (lambda (files)
+        (when (and (not prompt-label) (eq? document active-document) (eq? window selected-window)
+                   (= point cursor) (eq? table (document-table document)) (equal? directory (project-root)))
+          (begin-prompt! "Find project file: "
+            (lambda (name) (open-file! (if (path-absolute? name) name (string-append directory "/" name))))
+            files '()))))))
 (define (project-path? path directory)
   (or (string=? path directory) (string-prefix? (string-append directory "/") path)))
 (define (project-source path cache)
