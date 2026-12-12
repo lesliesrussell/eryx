@@ -127,19 +127,34 @@
 (define-state language-completion-contexts (make-weak-eq-hashtable))
 (define-state language-action-contexts (make-weak-eq-hashtable))
 (define (lsp-complete!)
-  (let* ([document active-document] [table (document-table document)] [point cursor] [start (let loop ([p point]) (if (and (> p (point-min)) (word-constituent? (string-ref buffer (- p 1)))) (loop (- p 1)) p))]
-         [end (let loop ([p point]) (if (and (< p (point-max)) (word-constituent? (string-ref buffer p))) (loop (+ p 1)) p))])
+  (let* ([document active-document] [table (document-table document)] [point cursor]
+         [window selected-window]
+         [start (let loop ([p point])
+                  (if (and (> p (point-min)) (word-constituent? (string-ref buffer (- p 1))))
+                      (loop (- p 1)) p))]
+         [end (let loop ([p point])
+                (if (and (< p (point-max)) (word-constituent? (string-ref buffer p)))
+                    (loop (+ p 1)) p))])
     (lsp-position-request! "textDocument/completion" (lambda (server doc result)
-      (let* ([items (if (vector? result) result (json-get result "items" '#()))]
-             [items (if (> (vector-length items) 100) (list->vector (list-head (vector->list items) 100)) items)]
-             [names (vector-map (lambda (item) (json-get item "label" "unnamed completion")) items)]
-             [text (string-append "Language completions — RET inserts; q dismisses\n\n"
-               (apply string-append (map (lambda (item) (format "~a — ~a\n" (safe-text (json-get item "label" "")) (safe-text (json-get item "detail" "")))) (vector->list items))))])
-        (when (= (vector-length items) 0) (error 'lsp "Server returned no completions"))
-        (let ([menu (workflow-popup! "*Completions*" text 'completion (line-position text 3))])
-          (hashtable-set! completion-rows menu names)
-          (set! completion-target (vector document (document-text document) start end))
-          (hashtable-set! language-completion-contexts menu (vector server document table start end items))))))))
+      (when (and (eq? active-document document) (eq? selected-window window)
+                 (eq? table (document-table document)) (= cursor point) (not prompt-label))
+        (let ([items (if (vector? result) result (json-get result "items" '#()))])
+          (if (= (vector-length items) 0)
+              (if (equal? (buffer-language-id document) "scheme")
+                  (complete-scheme-identifier!)
+                  (message! "No language completions"))
+              (let* ([items (if (> (vector-length items) 100)
+                                (list->vector (list-head (vector->list items) 100)) items)]
+                     [names (vector-map (lambda (item) (json-get item "label" "unnamed completion")) items)]
+                     [text (string-append "Language completions — RET inserts; q dismisses\n\n"
+                       (apply string-append (map (lambda (item)
+                         (format "~a — ~a\n" (safe-text (json-get item "label" ""))
+                           (safe-text (json-get item "detail" "")))) (vector->list items))))]
+                     [menu (workflow-popup! "*Completions*" text 'completion (line-position text 3))])
+                (hashtable-set! completion-rows menu names)
+                (set! completion-target (vector document (document-text document) start end))
+                (hashtable-set! language-completion-contexts menu
+                  (vector server document table start end items))))))))))
 (define (accept-language-completion! index)
   (let ([context (hashtable-ref language-completion-contexts active-document #f)])
     (and context

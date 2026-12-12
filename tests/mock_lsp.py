@@ -41,7 +41,13 @@ while True:
     elif method == "textDocument/hover":
         send(dict(id=request_id, result={"contents": {"kind": "plaintext", "value": "HELLO λ"}}))
     elif method == "textDocument/completion":
-        send(dict(id=request_id, result=[{"label": "completed", "textEdit": {"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}}, "newText": "COMPLETED"}}]))
+        text = opened[params["textDocument"]["uri"]]["text"]
+        if "empty-completion-list" in text:
+            send(dict(id=request_id, result={"isIncomplete": False, "items": []}))
+        elif "null-completions" in text:
+            send(dict(id=request_id, result=None))
+        else:
+            send(dict(id=request_id, result=[{"label": "completed", "textEdit": {"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}}, "newText": "COMPLETED"}}]))
     elif method == "textDocument/rename":
         send(dict(id=request_id, result={"changes": {params["textDocument"]["uri"]: [{"range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}}, "newText": params["newName"]}]}}))
     elif method == "textDocument/formatting":

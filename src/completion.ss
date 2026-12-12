@@ -56,33 +56,74 @@
       (quit-window!) (activate-document! document)
       (replace-range! (vector-ref target 2) (vector-ref target 3) name)
       (set! completion-target #f)))))
+(define (command-string-at-point)
+  ;; Only the first string argument of the command APIs uses registry names.
+  (and (scheme-display-document? active-document)
+       (let loop ([rest (tokens)] [previous #f] [before #f])
+         (and (pair? rest)
+              (let* ([token (car rest)] [kind (vector-ref token 2)]
+                     [start (vector-ref token 0)] [end (vector-ref token 1)])
+                (cond [(> start cursor) #f]
+                      [(and (eq? kind 'string) (< start cursor) (<= cursor end)
+                            previous before (eq? (vector-ref previous 2) 'atom)
+                            (member (vector-ref previous 3) '("execute-command!" "register-command!"))
+                            (member (vector-ref before 3) '("(" "[")))
+                       token]
+                      [(eq? kind 'comment) (loop (cdr rest) previous before)]
+                      [else (loop (cdr rest) token previous)]))))))
+(define (command-name-at-point)
+  (let ([token (command-string-at-point)])
+    (and token (guard (condition [else #f])
+      (let ([name (read (open-input-string (vector-ref token 3)))])
+        (and (string? name) name))))))
+(define (complete-command-string! token)
+  (let* ([start (+ 1 (vector-ref token 0))] [end (vector-ref token 1)]
+         [closed? (guard (condition [else #f])
+                    (string? (read (open-input-string (vector-ref token 3)))))]
+         [end (if closed? (- end 1) end)]
+         [prefix (substring buffer start (min end cursor))]
+         [candidates (filter-map (lambda (entry)
+           (let* ([quoted (format "~s" (car entry))]
+                  [name (substring quoted 1 (- (string-length quoted) 1))])
+             (and (string-prefix? prefix name) (list name (car entry) (cadr entry) 'command))))
+           (sort (lambda (a b) (string<? (car a) (car b))) commands))])
+    (complete-source-candidates! prefix start end candidates "editor commands")))
 (define (complete-identifier!)
-  (if (and (top-level-bound? 'prefer-language-server?) (prefer-language-server? active-document)) (lsp-complete!)
+  (cond [(command-string-at-point) => complete-command-string!]
+        [(and (top-level-bound? 'prefer-language-server?) (prefer-language-server? active-document))
+         (lsp-complete!)]
+        [else (complete-scheme-identifier!)]))
+(define (complete-scheme-identifier!)
   (let* ([token (identifier-token-at-point)] [start (if token (vector-ref token 0) cursor)]
-         [end (if token (vector-ref token 1) cursor)] [prefix (substring buffer start cursor)]
-         [candidates (scheme-completion-candidates prefix)] [names (map car candidates)])
-    (when (null? names) (error 'completion "No matching Scheme identifiers" prefix))
-    (let ([common (let loop ([n (string-length prefix)])
-                    (if (and (for-all (lambda (s) (< n (string-length s))) names)
-                             (for-all (lambda (s) (char=? (string-ref s n) (string-ref (car names) n))) names))
-                        (loop (+ n 1)) (substring (car names) 0 n)))])
-      (unless (string=? prefix common) (replace-range! start end common) (set! end cursor))
-      (if (= (length candidates) 1)
-          (let ([entry (car candidates)])
-            (log-evaluation! (format "Signature: ~a\n~a" (cadr entry) (caddr entry)))
-            (message! (format "~a — ~a" (cadr entry) (safe-text (caddr entry)))))
-          (let* ([shown (if (> (length candidates) 100) (list-head candidates 100) candidates)]
-                 [text (string-append "Scheme completions — RET inserts; n/p move; q dismisses\n\n"
-                   (apply string-append (map (lambda (entry)
-                     (format "~a  [~a] ~a — ~a\n" (safe-text (car entry)) (cadddr entry) (safe-text (cadr entry)) (safe-text (caddr entry)))) shown)))]
-                 [document (popup-text! "*Completions*" text)])
-            (set! completion-target (vector active-document buffer start end))
-            (hashtable-set! completion-rows document (list->vector (map car shown)))
-            (let ([first (+ 2 (or (string-find text "\n\n" 0) 0))])
-              (document-point-set! document first)
-              (for-each (lambda (window) (when (eq? document (editor-window-document window))
-                (editor-window-point-set! window first))) (window-leaves window-root)))
-            (message! (format "~a Scheme completions; signatures and documentation in *Completions*" (length names)))))))))
+         [end (if token (vector-ref token 1) cursor)] [prefix (substring buffer start cursor)])
+    (complete-source-candidates! prefix start end (scheme-completion-candidates prefix) "Scheme identifiers")))
+(define (complete-source-candidates! prefix start end candidates kind)
+  (let ([names (map car candidates)])
+    (if (null? names)
+        (message! (string-append "No matching " kind))
+        (let ([common (let loop ([n (string-length prefix)])
+                        (if (and (for-all (lambda (s) (< n (string-length s))) names)
+                                 (for-all (lambda (s) (char=? (string-ref s n) (string-ref (car names) n))) names))
+                            (loop (+ n 1)) (substring (car names) 0 n)))])
+          (unless (string=? prefix common) (replace-range! start end common) (set! end cursor))
+          (if (= (length candidates) 1)
+              (let ([entry (car candidates)])
+                (log-evaluation! (format "Signature: ~a\n~a" (cadr entry) (caddr entry)))
+                (message! (format "~a — ~a" (cadr entry) (safe-text (caddr entry)))))
+              (let* ([shown (if (> (length candidates) 100) (list-head candidates 100) candidates)]
+                     [text (string-append kind " — RET inserts; n/p move; q dismisses\n\n"
+                       (apply string-append (map (lambda (entry)
+                         (format "~a  [~a] ~a — ~a\n" (safe-text (car entry)) (cadddr entry) (safe-text (cadr entry)) (safe-text (caddr entry)))) shown)))]
+                     [document (popup-text! "*Completions*" text)])
+                (when (top-level-bound? 'language-completion-contexts)
+                  (hashtable-delete! language-completion-contexts document))
+                (set! completion-target (vector active-document buffer start end))
+                (hashtable-set! completion-rows document (list->vector (map car shown)))
+                (let ([first (+ 2 (or (string-find text "\n\n" 0) 0))])
+                  (document-point-set! document first)
+                  (for-each (lambda (window) (when (eq? document (editor-window-document window))
+                    (editor-window-point-set! window first))) (window-leaves window-root)))
+                (message! (format "~a matches; documentation in *Completions*" (length names)))))))))
 (define (completion-key! key)
   (and (hashtable-contains? completion-rows active-document)
     (case key [(#\return) (choose-completion! (- (cursor-row) 2)) #t]

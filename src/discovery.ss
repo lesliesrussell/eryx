@@ -42,9 +42,9 @@
     (popup-text! "*Help*" (string-append (format "Command search: ~a (~a matches)\n\n" query (length matches))
                              (apply string-append (map command-help-text matches))))))
 (define (describe-symbol-at-point!)
-  (let ([name (identifier-at-point)])
-    (unless name (error 'help "No Scheme identifier at point"))
-    (describe-function! name)))
+  (cond [(command-name-at-point) => describe-command!]
+        [(identifier-at-point) => describe-function!]
+        [else (message! "No Scheme identifier or command name at point")]))
 (define (describe-key-event! key)
   (let* ([prefix (if (pair? prefix-pending?) (cdr prefix-pending?) #f)]
          [next (cond [(and (not prefix) (eqv? key #\x18)) 'x]
@@ -69,6 +69,6 @@
     (lambda () (begin-prompt! "Command help search: " apropos-command! #f '())))
   (register-command! "describe-command" "Show documentation and every binding for a command."
     (lambda () (begin-prompt! "Describe command: " describe-command! (map car commands) '())))
-  (register-command! "describe-symbol-at-point" "Explain the Scheme binding at point." describe-symbol-at-point!)
+  (register-command! "describe-symbol-at-point" "Explain the Scheme binding or editor command at point." describe-symbol-at-point!)
   (set! help-keymap (cons '(#\a . "apropos-command") (cons '(#\. . "describe-symbol-at-point")
     (filter (lambda (entry) (not (memv (car entry) '(#\a #\.)))) help-keymap)))))

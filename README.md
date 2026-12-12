@@ -280,6 +280,13 @@ restores UI entry points, not every binding or external effect.
 For Scheme LSP, install [scheme-langserver](https://www.type-inference.io/doc/build-and-startup.html)
 and open a Scheme file. Run `M-x scheme-lsp-start` to start the server for its
 project or containing directory. Eryx passes an explicit file filter so ordinary
+A name registered with `register-command!` is an Eryx command string. Run it
+with `M-x`, or call it from Scheme with `(execute-command! "my-command")`.
+In the command-name string, Tab completes names from the live command registry.
+Use `M-x describe-symbol-at-point` or `M-x lsp-hover` there for the registered
+documentation. For an ordinary Scheme call such as `(my-command)`, first
+define a Scheme procedure with that name.
+
 `.ss`, `.scm`, `.sls`, `.sps`, and `.sld` sources work without an Akku
 workspace. To check a real installation, run `just test-lsp-scheme-real`.
 Set `ERYX_TEST_SCHEME_LANGSERVER` to test a launcher outside your PATH.

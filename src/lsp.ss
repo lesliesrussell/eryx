@@ -294,8 +294,15 @@
         [(list? content) (json-get content "value" "No documentation at point")]
         [else "No documentation at point"]))
 (define (lsp-hover!)
-  (lsp-position-request! "textDocument/hover" (lambda (server document result)
-    (workflow-popup! "*Language Help*" (safe-multiline-text (language-markup-text (json-get result "contents" "No documentation at point"))) 'help))))
+  (cond [(command-name-at-point) => describe-command!]
+        [else
+         (let* ([name (identifier-at-point)] [symbol (and name (string->symbol name))])
+           (lsp-position-request! "textDocument/hover" (lambda (server document result)
+             (let ([contents (json-get result "contents")])
+               (cond [contents (workflow-popup! "*Language Help*" (safe-multiline-text (language-markup-text contents)) 'help)]
+                     [(and symbol (or (assq symbol definition-locations) (assq symbol binding-documentation)))
+                      (describe-function! name)]
+                     [else (message! "No documentation at point")])))))]))
 (define (list-language-servers!)
   (workflow-popup! "*Language Servers*" (string-append "Eryx language servers\n"
     (apply string-append (map (lambda (server) (format "~a ~a ~s (~a)\n" (language-server-state server)
