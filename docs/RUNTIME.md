@@ -78,10 +78,10 @@ operation on each idle tick. Workspace switches also cancel it.
 | Arbitrary `system`, port reads and FFI in evaluated code | Can block the shared thread. Fuel and C-g cannot preempt a foreign call. Use `project-command!` for external commands. |
 | Compiler/tests/grep jobs | Supervised subprocess; incremental nonblocking output reads, output cap, cancellation and historical report on restart. |
 | Interactive Git status/diff/staging, buffer/file comparisons and recovery comparisons | Supervised worker with completion callbacks, cancellation and bounded process output. Git mutation rechecks the reviewed index/patch in the worker. |
-| Explicit batch helpers (`workflow-run`, `git-command`, `git-status!`, `git-diff!`), package hashing | Synchronous APIs retained for batch scripts and existing package activation. Calling these directly from user code can still stall input; interactive Git commands use their `-async!` adapters. |
+| Explicit batch helpers (`workflow-run`, `git-command`, `git-status!`, `git-diff!`) | Synchronous APIs retained for batch scripts. Calling these directly from user code can still stall input; interactive Git commands use their `-async!` adapters. |
 | Project enumeration and source reads | Filesystem work can block despite sliced Scheme parsing. Avoid slow remote trees. |
 | System clipboard (`pbcopy`/`pbpaste`) | Queued worker operations, serialized/coalesced writes and guarded asynchronous reads. Internal clipboard remains immediate. Custom reader/writer procedures are user code and may block. |
-| Save/session/autosave/recovery | Synchronous, conflict-checked local filesystem operations; atomic rename protects complete contents, not latency. |
+| Saves and checkpoints | Idle recovery, session, and workspace writes run in a worker. Snapshot serialization, explicit saves, and the final checkpoint on exit run on the editor thread. |
 | Terminal setup/restore | Synchronous `stty` and tty operations are part of entering/leaving the protected loop. |
 
 This is an explicit limitation of a shared native Chez image. Tests isolate editor
@@ -120,8 +120,27 @@ files through the worker. Index refresh also checks metadata and reads changed d
 sources in the worker. A scan permits up to 16 MiB of new source bytes and fails
 if a source changes during the read. Open buffers supply the editor text, while
 rename retains the separately captured disk baseline and verifies it before apply.
-Direct batch indexing, explicit file operations, package hashing, persistence,
+Direct batch indexing, explicit file operations, persistence,
 terminal entry and exit, and user FFI remain synchronous.
+
+## Package locks
+
+Interactive lock creation and verification hash local package files in a
+cancellable worker. Before publication or activation, Eryx checks that the
+reviewed files and lock still match their captured metadata. The SHA-256 format
+and direct Scheme APIs used by batch scripts and init files remain compatible.
+When evaluating locked code, Eryx still checks the exact queued source bytes
+synchronously against the verified digest.
+
+## Idle checkpoints
+
+The editor captures recovery, session, and workspace snapshots, then hands them
+to one worker at a time. A later idle tick captures any intervening edits after
+the earlier worker finishes. The worker compares each checkpoint with its last
+known disk contents under the existing advisory lock and uses atomic rename to
+publish complete files. Concurrent writers retain divergent snapshots in
+separate instance files. Explicit state writes wait for the pending worker so
+they can use its latest disk baseline.
 
 ## Parity foundation additions
 

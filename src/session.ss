@@ -9,15 +9,17 @@
         (let ([history (document-redo document)]) (map snapshot-data (if (> (length history) 100) (list-head history 100) history)))
         (document-scroll document) (document-mark document)
         (document-disk-exists document) (document-disk-text document) (buffer-mode-session-data document)))
-(define (save-session!)
+(define (session-checkpoint-text)
   (let* ([kept (filter (lambda (document)
                          (or (not (document-ephemeral document)) (string=? (document-name document) "*scheme*")
                              (not (string=? (document-text document) (document-saved document))))) documents)]
          [active (let loop ([rest kept] [index 0])
                    (cond [(null? rest) 0] [(eq? (car rest) active-document) index]
                          [else (loop (cdr rest) (+ index 1))]))]
-         [text (format "~s\n" (list 'eryx-session 1 active (map document-session-data kept) (window-session-data kept)))]
-         [path (session-path)])
+         [text (format "~s\n" (list 'eryx-session 1 active (map document-session-data kept) (window-session-data kept)))])
+    text))
+(define (save-session!)
+  (let ([text (session-checkpoint-text)] [path (session-path)])
     (ensure-directory! state-directory)
     (unless (and (equal? last-session-content (cons path text)) (file-exists? path) (string=? text (read-text-file path)))
       (atomic-write! path text)

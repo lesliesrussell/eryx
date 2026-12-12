@@ -239,7 +239,7 @@
           (guard (c [else (log (describe-condition c)) (set! status "Recovery/disk check failed; see output")])
             (terminal-size!)
             (when (top-level-bound? 'poll-project-index!) (poll-project-index!))
-            (autosave!)
+            (start-idle-checkpoint!)
             (if (disk-changed?)
                 (unless (equal? warned-path filename)
                   (set! warned-path filename)
@@ -254,6 +254,7 @@
           (lambda ()
             (let loop ()
               (when running?
+                (guard (c [else (log (describe-condition c))]) (service-checkpoint!))
                 (guard (c [else (cancel-development-workflows!) (cancel-module-reload!) (cancel-project-check!) (report-error! c)]) (service-workbench!))
                 (when (and active-evaluation (eq? (evaluation-job-state active-evaluation) 'ready))
                   (guard (c [else (log (describe-condition c)) (restore!)])
@@ -265,6 +266,7 @@
                          (let ([now (time-second (current-time))])
                            (cond [(poll-terminal-size!) 'maintenance]
                                  [(char-ready?) (reader)]
+                                 [(and checkpoint-job (input-port-ready? (vector-ref checkpoint-job 0))) 'maintenance]
                                  [(macro-work-ready?) (cons 'macro-event (next-macro-event!))]
                                  [(or (and (top-level-bound? 'directory-operation-ready?) (directory-operation-ready?))
                                       (and (top-level-bound? 'clipboard-work-ready?) (clipboard-work-ready?))

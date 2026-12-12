@@ -60,18 +60,90 @@
                    (equal? (if entry (vector-ref (cdr entry) 1) '()) (vector-ref metadata 2)))
         (error 'package "Manifest changed; disable and register it again" name))
       (check-package-constraints! (vector-ref metadata 2) (lambda (name) (and (assq name extension-packages) (extension-version name)))))) packages))
+;; A worker result is scoped to its completion callback. Batch callers and the
+;; final exact-byte evaluation check continue to use the canonical SHA-256 helper.
+(define-state reviewed-package-digests (make-parameter #f))
+(define-state pending-package-hash #f)
 (define (package-file-digests directory files)
-  (let ([paths (map (lambda (path) (extension-path directory path)) files)])
-    (split-at-character (workflow-run root (append (list "python3" (string-append root "/scripts/package_digest.py")) paths)) #\newline)))
+  (let ([paths (map (lambda (path) (extension-path directory path)) files)]
+        [reviewed (reviewed-package-digests)])
+    (if reviewed
+        (map (lambda (path)
+               (or (hashtable-ref reviewed path #f)
+                   (error 'package-lock "Package file list changed during hashing" path))) paths)
+        (split-at-character (workflow-run root (append (list "python3" (string-append root "/scripts/package_digest.py")) paths)) #\newline))))
+(define (package-hash-stamp path)
+  (project-index-key path #f))
+(define (queue-package-hashes! paths callback)
+  (when pending-package-hash (error 'package-lock "Package hashing is already pending; use C-g to cancel"))
+  (let* ([paths (delete-duplicates paths)]
+         [stamps (map package-hash-stamp paths)]
+         [token (list paths)])
+    (define (clear!) (when (eq? token pending-package-hash) (set! pending-package-hash #f)))
+    (unless (for-all values stamps) (error 'package-lock "A package file is missing"))
+    (start-process-work! "*Package Hashes*"
+      (list (cons "operation" "run") (cons "directory" (absolute-path root))
+            (cons "arguments" (list->vector
+              (append (list "python3" (absolute-path (string-append root "/scripts/package_digest.py"))) paths))))
+      (lambda (result)
+        (when (eq? token pending-package-hash)
+          (clear!)
+          (let ([digests (split-at-character (json-get result "text") #\newline)]
+                [reviewed (make-hashtable string-hash string=?)])
+            (unless (and (= (length digests) (length paths))
+                         (equal? stamps (map package-hash-stamp paths)))
+              (error 'package-lock "Package files changed while hashing; retry"))
+            (for-each (lambda (path digest) (hashtable-set! reviewed path digest)) paths digests)
+            (parameterize ([reviewed-package-digests reviewed]) (callback)))))
+      clear!)
+    (set! pending-package-hash token)))
+(define (lock-package-directory path record)
+  (absolute-path (if (path-absolute? (caddr record)) (caddr record)
+                     (string-append (path-parent path) "/" (caddr record)))))
+(define (read-extension-lock path)
+  (let ([data (read-state-datum path)])
+    (unless (valid-extension-lock? data) (error 'package-lock "Invalid package lock; no packages registered or executed"))
+    (caddr data)))
+(define (queue-lock-verification! path callback)
+  (let* ([path (absolute-path path)] [lock-stamp (package-hash-stamp path)]
+         [records (read-extension-lock path)]
+         [paths (apply append (map (lambda (record)
+           (let ([directory (lock-package-directory path record)])
+             (map (lambda (file) (extension-path directory (car file))) (cadddr record)))) records))])
+    (queue-package-hashes! paths
+      (lambda ()
+        (unless (and lock-stamp (equal? lock-stamp (package-hash-stamp path))
+                     (equal? records (read-extension-lock path)))
+          (error 'package-lock "Lock changed while hashing; retry"))
+        (callback path)))))
 (define (relative-package-path base path)
   (let loop ([base (filter (lambda (part) (not (string=? part ""))) (string-split-path (absolute-path base)))]
              [path (filter (lambda (part) (not (string=? part ""))) (string-split-path (absolute-path path)))])
     (if (and (pair? base) (pair? path) (string=? (car base) (car path))) (loop (cdr base) (cdr path))
       (let ([parts (append (map (lambda (part) "..") base) path)])
         (if (null? parts) "." (let join ([parts parts]) (string-append (car parts) (if (null? (cdr parts)) "" (string-append "/" (join (cdr parts)))))))))))
+(define (enabled-extension-names)
+  (filter-map (lambda (entry)
+    (and (eq? (extension-package-state (cdr entry)) 'enabled) (car entry))) extension-packages))
+(define (write-extension-lock-async! path)
+  (let* ([path (absolute-path path)] [names (enabled-extension-names)]
+         [packages (extension-order names)]
+         [destination (package-hash-stamp path)]
+         [paths (apply append (map (lambda (package)
+           (let ([directory (extension-package-directory package)])
+             (map (lambda (file) (extension-path directory file))
+                  (vector-ref (package-manifest-metadata directory) 3)))) packages))])
+    (unless (pair? packages) (error 'package-lock "Enable packages first"))
+    (queue-package-hashes! paths (lambda ()
+      (unless (and (equal? names (enabled-extension-names))
+                   (equal? packages (extension-order names)))
+        (error 'package-lock "Enabled packages changed while hashing; retry"))
+      (with-file-lock! path (lambda ()
+        (unless (equal? destination (package-hash-stamp path))
+          (error 'package-lock "Destination lock changed while hashing; retry"))
+        (write-extension-lock! path names)))))))
 (define (write-extension-lock! path . names)
-  (let* ([path (absolute-path path)] [names (if (pair? names) (car names)
-           (filter-map (lambda (entry) (and (eq? (extension-package-state (cdr entry)) 'enabled) (car entry))) extension-packages))]
+  (let* ([path (absolute-path path)] [names (if (pair? names) (car names) (enabled-extension-names))]
          [packages (extension-order names)])
     (unless (pair? packages) (error 'package-lock "Enable packages or supply package names first"))
     (validate-extension-versions! packages)
@@ -108,6 +180,10 @@
       records)))
 (install-runtime-hook! 'package-lock 'enable-extension!
   (lambda (base) (lambda (name)
+    (if (and active-extension-lock (inside-hook-engine?) (not (reviewed-package-digests)))
+        (queue-lock-verification! active-extension-lock (lambda (path)
+          (unless (equal? path active-extension-lock) (error 'package-lock "Active lock changed while hashing"))
+          (enable-extension! name)))
     (let* ([name (if (symbol? name) name (string->symbol name))] [packages (extension-order (list name))])
       (validate-extension-versions! packages)
       (when active-extension-lock
@@ -118,7 +194,7 @@
               (string-append (path-parent active-extension-lock) "/" (caddr record)))))])
             (unless (and record (equal? directory (extension-package-directory package)) (equal? (cadr record) (extension-version name)))
               (error 'package-lock "Package is not the locked registration" name)))) packages)))
-      (base name)))))
+      (base name))))))
 (define (enable-locked-extensions! path)
   (when (or extension-operation (and active-evaluation (not (eq? (evaluation-job-state active-evaluation) 'running)))
             active-live-change (live-tests-running?) (module-reload-work?))
@@ -149,7 +225,8 @@
     (dynamic-wind (lambda () (void))
       (lambda ()
         (call-with-port (open-file-output-port path (file-options) 'block #f) (lambda (port) (put-bytevector port (string->utf8 text))))
-        (car (package-file-digests temporary '("source"))))
+        (parameterize ([reviewed-package-digests #f])
+          (car (package-file-digests temporary '("source")))))
       (lambda () (when (file-exists? path) (delete-file path)) (delete-directory temporary)))))
 (install-runtime-hook! 'package-lock 'evaluate-text!
   (lambda (base) (lambda (text . context)
@@ -163,11 +240,11 @@
     (apply base text context))))
 (define (install-package-lock-commands!)
   (register-command! "write-extension-lock" "Pin enabled local package versions, relative directories and SHA-256 file digests."
-    (lambda () (begin-prompt! "Write package lock file: " write-extension-lock! path-completions '())))
+    (lambda () (begin-prompt! "Write package lock file: " write-extension-lock-async! path-completions '())))
   (register-command! "enable-locked-extensions" "Verify a local lock completely before registering and enabling its packages."
-    (lambda () (begin-prompt! "Enable package lock: " enable-locked-extensions! path-completions '())))
+    (lambda () (begin-prompt! "Enable package lock: " (lambda (path) (queue-lock-verification! path enable-locked-extensions!)) path-completions '())))
   (register-command! "clear-extension-lock" "Stop requiring the current package lock for subsequent package enables."
-    (lambda () (set! active-extension-lock #f) (set! active-extension-lock-records #f) (message! "Package lock requirement cleared")))
+    (lambda () (set! pending-package-hash #f) (set! active-extension-lock #f) (set! active-extension-lock-records #f) (message! "Package lock requirement cleared")))
   (register-command! "persist-extension-lock" "Stage verified locked activation in init."
     (lambda () (unless active-extension-lock (error 'package-lock "Enable a verified lock first"))
       (stage-customization! '(extension-lock) (list 'enable-locked-extensions! active-extension-lock) "Locked local extension environment"))))

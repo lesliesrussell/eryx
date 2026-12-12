@@ -80,6 +80,9 @@
   (let ([path (recovery-path document)])
     (when (file-exists? path) (delete-file path))))
 (define-state recovery-written '())
+(define (recovery-checkpoint-text document)
+  (format "~s\n" (list 'eryx-recovery 1 (document-path document)
+                       (document-name document) (document-text document) (document-point document))))
 (define (autosave!)
   (remember-document!)
   (for-each
@@ -89,9 +92,7 @@
           (begin
             (ensure-directory! state-directory)
             (let* ([path (recovery-path document)]
-                   [data (format "~s\n" (list 'eryx-recovery 1 (document-path document)
-                                            (document-name document) (document-text document)
-                                            (document-point document)))])
+                   [data (recovery-checkpoint-text document)])
               (unless (and (file-exists? path) (string=? data (read-text-file path)))
                 (atomic-write! path data)
                 (chmod (state-file-path path) #o600)
