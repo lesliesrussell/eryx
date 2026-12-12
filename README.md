@@ -1,35 +1,40 @@
 # Eryx
 
-Eryx is a terminal editor written in Chez Scheme. Edit and evaluate its own
-Scheme code to change commands, keymaps, and rendering while it runs.
+Eryx is an **IDE for Chez Scheme** that runs in the terminal. Edit and evaluate
+Scheme in the same live Chez image, navigate definitions, review binding-aware
+renames, and run tests with diagnostics that take you back to source. The editor
+itself is written in Chez Scheme, so you can change its commands, keymaps, and
+rendering while it runs.
 
-The [editor parity roadmap](docs/PARITY.md) records the agreed scope, current
-implementation gaps, dependencies and acceptance criteria.
+## Quick start
 
-The interface centers on named buffers, windows that display buffers, a
-minibuffer for commands and prompts, a mode line beneath each window, and one
-plain echo area at the bottom of the terminal.
+Install Chez Scheme for the editor, Python 3 for installation and background
+tools, and ripgrep for project search. Git and `diff` support the workbench's
+version control and comparison features. Scheme-langserver is optional.
 
-Requires Chez Scheme (`chez`), a Unix terminal, and `stty`. Project finding and
-search also require ripgrep (`rg`). Asynchronous project commands and grep use
-Python 3 to supervise subprocess groups. No third-party Scheme or Python
-libraries are required.
+| Platform | Install the quick-start dependencies |
+| --- | --- |
+| macOS with Homebrew | `brew install chezscheme python ripgrep` |
+| Debian or Ubuntu | `sudo apt install chezscheme python3 ripgrep` |
+
+From your checkout:
 
 ```sh
 ./eryx examples/development.ss
 ```
 
-Use **M-x eval-buffer RET** to evaluate the example. **C-h b** displays the
-current bindings. `C-` means Control, and `M-` means Alt/Meta; Escape followed
-by the key also works. For example, Escape then `x` enters `M-x`.
+Press **M-x**, type **eval-buffer**, and press **Return**. Then run **M-x greet**
+to see the new command in the echo area. **C-h b** lists key bindings, and
+**M-x eryx-tutorial** opens the bundled tutorial. `C-` means Control and `M-` means
+Alt/Meta. On terminals that intercept Alt, press Escape followed by the key.
 
-```sh
-./eryx                                  # resume the previous session
-./eryx src/core.ss src/eryx.ss src/ui.ss  # visit several files
-./eryx --no-init --no-session             # start without customization or session data
-```
+The launcher recognizes both `chez` and `chezscheme`. Set `ERYX_CHEZ` to use
+a specific Chez executable.
 
-Restart an older running Eryx once to load the new input loop and defaults.
+Use [the installation instructions](#installation-checks-and-license) to add a
+launcher to PATH, or start with `./eryx --no-init --no-session` to try a clean
+session. See the [editor parity roadmap](docs/PARITY.md) for implemented
+capabilities and known gaps.
 
 ## Compiled build
 
@@ -1164,15 +1169,14 @@ Existing destinations are
 refused; uninstall verifies the installation marker and launcher before removing
 the managed tree. Runtime dependencies must already be available on PATH.
 
-Local verification uses **Chez Scheme 10.4.1 on macOS arm64**, including a real
-controlling pseudo-terminal. CI is configured for Ubuntu with distribution Chez,
-ripgrep and Python 3; that remote job has not yet been observed from this checkout.
-Other OS/terminal combinations are not claimed tested. Git and `diff` are required
-for their respective workbench features. `just test` includes Scheme, terminal,
-crash/concurrency and isolated install checks; no third-party test packages are
-required.
+Release checks have run on **macOS arm64 with Chez Scheme 10.4.1** and
+**Ubuntu 26.04 arm64 with Chez Scheme 10.0.0**, including installation, the
+bundled demo, and the compiled launcher in a controlling terminal.
+`just test` includes Scheme, terminal, crash recovery, worker, and isolated
+installation checks. No third-party test libraries are required.
 
-Eryx is distributed under the [MIT license](LICENSE).
+Eryx is distributed under the [MIT license](LICENSE). See [Contributing](CONTRIBUTING.md)
+for local checks and useful details to include in an issue.
 
 `M-x revert-buffer` reloads the current file from disk and asks before discarding
 unsaved edits. It preserves the buffer and clamps point to the new text; undo can

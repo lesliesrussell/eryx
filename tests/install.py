@@ -11,6 +11,8 @@ with tempfile.TemporaryDirectory(prefix="eryx installation ") as temporary:
     subprocess.run(command, check=True)
     destination = prefix / "lib" / "eryx"
     assert (prefix / "bin" / "eryx").resolve() == destination / "eryx"
+    for relative in ("examples/development.ss", "examples/tutorial.ss", "docs/RUNTIME.md", "CONTRIBUTING.md"):
+        assert (destination / relative).is_file(), f"Missing installed file: {relative}"
     source = f'(import (chezscheme)) (define root {json.dumps(str(destination))}) (load (string-append root "/src/bootstrap.ss")) (display "INSTALLED-RUNTIME-OK")'
     result = subprocess.run(["chez", "-q"], input=source, text=True, capture_output=True, check=True)
     assert "INSTALLED-RUNTIME-OK" in result.stdout and not result.stderr, result.stderr

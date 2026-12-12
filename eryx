@@ -10,4 +10,14 @@ while [ -L "$ERYX_LAUNCHER" ]; do
 done
 ERYX_ROOT=$(CDPATH= cd -- "$(dirname -- "$ERYX_LAUNCHER")" && pwd)
 export ERYX_ROOT
-exec chez --script "$ERYX_ROOT/src/main.ss" "$@"
+if [ -n "${ERYX_CHEZ:-}" ]; then
+  ERYX_SCHEME=$ERYX_CHEZ
+elif command -v chez >/dev/null 2>&1; then
+  ERYX_SCHEME=chez
+elif command -v chezscheme >/dev/null 2>&1; then
+  ERYX_SCHEME=chezscheme
+else
+  echo "Eryx needs Chez Scheme. Install chez or chezscheme, or set ERYX_CHEZ to its executable." >&2
+  exit 127
+fi
+exec "$ERYX_SCHEME" --script "$ERYX_ROOT/src/main.ss" "$@"

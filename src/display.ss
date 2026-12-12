@@ -15,7 +15,10 @@
   (cond [(combining-character? c) 0]
         [(= (char->integer c) #x200d) 0]
         [(or (char<? c #\space) (char=? c #\delete)) 1]
-        [native-cell-width (max 0 (native-cell-width (char->integer c)))]
+        [(and native-cell-width
+              (let ([width (native-cell-width (char->integer c))])
+                ;; A C locale reports -1 for non-ASCII. Use the fallback table.
+                (and (>= width 0) width))) => values]
         [(or (<= #x1100 (char->integer c) #x115f)
              (<= #x2e80 (char->integer c) #xa4cf)
              (<= #xac00 (char->integer c) #xd7a3)

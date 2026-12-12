@@ -15,7 +15,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y chezscheme ripgrep python3 clangd
-          sudo ln -s /usr/bin/scheme /usr/local/bin/chez
+          mkdir -p "$RUNNER_TEMP/eryx-tools"
+          printf '%s\n' '#!/bin/sh' 'exec /usr/bin/chezscheme "$@"' > "$RUNNER_TEMP/eryx-tools/chez"
+          chmod +x "$RUNNER_TEMP/eryx-tools/chez"
+          echo "$RUNNER_TEMP/eryx-tools" >> "$GITHUB_PATH"
       - name: Scheme and process recovery checks
         run: just test-scheme test-recovery test-install test-protocol test-lsp-real test-compiled
       - name: Real terminal checks

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3442c">
-  <meta name="description" content="Eryx is a live, open-source terminal editor built in Chez Scheme. Edit the editor itself without restarting.">
-  <meta property="og:title" content="Eryx — Change the editor while it runs">
-  <meta property="og:description" content="A live terminal editor built in Chez Scheme.">
+  <meta name="description" content="Eryx is an open-source IDE for Chez Scheme. Edit, evaluate, navigate, and debug Scheme in a live terminal workbench.">
+  <meta property="og:title" content="Eryx — An IDE for Chez Scheme">
+  <meta property="og:description" content="A live Chez Scheme workbench with a built-in REPL, source navigation, tests, and diagnostics.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
-  <title>Eryx — Change the editor while it runs</title>
+  <title>Eryx — An IDE for Chez Scheme</title>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -31,12 +31,12 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-art" aria-hidden="true"></div>
       <div class="hero-content">
-        <p class="label"><span class="signal" aria-hidden="true"></span> A live terminal editor</p>
+        <p class="label"><span class="signal" aria-hidden="true"></span> Live development in the terminal</p>
         <h1 id="hero-title">ERYX</h1>
         <div class="hero-bottom">
           <div class="hero-pitch">
-            <p class="hero-line">Change the editor<br><em>while it runs.</em></p>
-            <p class="hero-description">A terminal editor built in Chez Scheme. Write a command, evaluate it, and use it in the same session.</p>
+            <p class="hero-line">An IDE for<br><em>Chez Scheme.</em></p>
+            <p class="hero-description">Edit, evaluate, and debug Scheme in one terminal. The editor runs in the same live Chez image, so you can change it as you work.</p>
             <a class="button dark" href="#install">Get started <span aria-hidden="true">↘</span></a>
           </div>
         </div>
@@ -74,24 +74,24 @@
     <section class="features" id="features" aria-labelledby="features-title">
       <div class="section-inner">
         <div class="section-heading">
-          <p class="label section-label">What you can do</p>
-          <h2 id="features-title">MAKE IT <em>yours.</em></h2>
+          <p class="label section-label">The Chez Scheme toolkit</p>
+          <h2 id="features-title">BUILD IN <em>Scheme.</em></h2>
         </div>
         <div class="feature-grid">
           <article>
             <div class="feature-glyph" aria-hidden="true">(λ)</div>
-            <h3>Change the editor</h3>
-            <p>Redefine commands, keymaps, modes, and rendering from Scheme. Try a change in the running editor and keep your buffers.</p>
+            <h3>Run code as you write</h3>
+            <p>Evaluate a form, a region, or a whole buffer in the live Chez image. Use the REPL, run live tests, and jump from an error back to its source.</p>
           </article>
           <article>
             <div class="feature-glyph" aria-hidden="true">⌜↗⌟</div>
-            <h3>Work across files</h3>
-            <p>Navigate Scheme definitions, review a binding-aware rename, or connect a local language server for completion and diagnostics.</p>
+            <h3>Find and change definitions</h3>
+            <p>Jump to definitions, find binding references, and review a rename before applying it. Connect Scheme-langserver for completion and diagnostics.</p>
           </article>
           <article>
             <div class="feature-glyph" aria-hidden="true">▤</div>
-            <h3>Stay in the terminal</h3>
-            <p>Split windows, diff buffers, stage Git hunks, and run project jobs. Results open in ordinary buffers.</p>
+            <h3>Make the IDE yours</h3>
+            <p>Redefine commands, keys, and modes without restarting. Split windows, diff buffers, and run project jobs while you work.</p>
           </article>
         </div>
       </div>
@@ -102,13 +102,20 @@
         <div>
           <p class="label section-label">Get started</p>
           <h2 id="install-title">OPEN A <em>terminal.</em></h2>
-          <p class="lede">Eryx runs on macOS and Linux with Chez Scheme and a Unix terminal. Use Python 3 for background tools and ripgrep for project search.</p>
+          <p class="lede">Use Chez Scheme, Python 3, and ripgrep for the full terminal workbench. Scheme-langserver is optional.</p>
           <a class="source-link" href="#quickstart" data-source>Quick start <span aria-hidden="true">↗</span></a>
         </div>
         <div class="install-code" id="quickstart">
           <div class="install-bar"><span class="label">From a local checkout</span><button class="copy" type="button" data-copy="launch-code" hidden>Copy</button></div>
           <pre><code id="launch-code">./eryx examples/development.ss</code></pre>
-          <p>In Eryx, press <kbd>M-x</kbd>, enter <code>eval-buffer</code>, and press <kbd>Return</kbd>. Use <kbd>C-h b</kbd> to see the key bindings.</p>
+          <p>In Eryx, press <kbd>M-x</kbd>, enter <code>eval-buffer</code>, and press <kbd>Return</kbd>. Then run <kbd>M-x</kbd> <code>greet</code> to see the example in action.</p>
+          <details>
+            <summary>Install prerequisites</summary>
+            <p>macOS with Homebrew</p>
+            <pre><code>brew install chezscheme python ripgrep</code></pre>
+            <p>Debian or Ubuntu</p>
+            <pre><code>sudo apt install chezscheme python3 ripgrep</code></pre>
+          </details>
           <details>
             <summary>Install the launcher</summary>
             <p>With <code>just</code> installed, run this from the checkout:</p>

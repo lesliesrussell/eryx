@@ -72,6 +72,12 @@
 (undo!) (check "rectangle undo is one group" (string=? buffer "abcd\nxy\n1234"))
 (source! "a\nb" 1) (set! rectangle-kill-ring '("XX" "YY" "ZZ")) (yank-rectangle!)
 (check "yank rectangle creates and pads rows" (string=? buffer "aXX\nbYY\n ZZ"))
+(let ([original native-cell-width])
+  (dynamic-wind
+    (lambda () (set! native-cell-width (lambda (codepoint) -1)))
+    (lambda () (check "unavailable native glyph widths fall back to Unicode widths"
+      (and (= (character-cell-width #\界) 2) (= (character-cell-width #\λ) 1))))
+    (lambda () (set! native-cell-width original))))
 (source! "abc\n界z" 1) (set! selection-anchor 6)
 (check "rectangle refuses split wide glyph before edits" (raises? (lambda () (edit-rectangle! 'clear))))
 (check "wide glyph refusal preserves text" (string=? buffer "abc\n界z"))

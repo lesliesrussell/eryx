@@ -42,11 +42,18 @@ with tempfile.TemporaryDirectory(prefix="eryx-rename-ui-") as temporary:
     import subprocess
     prefix = directory / "installed prefix"
     subprocess.run(["python3", str(ROOT / "scripts/install.py"), "--prefix", str(prefix)], check=True)
-    editor = Editor(directory, source, no_session=True, executable=prefix / "bin" / "eryx")
+    demo = prefix / "lib" / "eryx" / "examples" / "development.ss"
+    editor = Editor(directory, demo, no_session=True, executable=prefix / "bin" / "eryx")
     try:
         editor.wait_for(editor.label)
+        editor.command("eval-buffer")
+        editor.wait_for("Evaluation complete")
+        editor.command("greet")
+        editor.wait_for("Hello, Scheme!")
+        editor.command("eryx-tutorial")
+        editor.wait_for_screen(lambda rows: any("*Eryx Tutorial*" in row for row in rows))
         editor.quit()
     finally:
         editor.close()
     subprocess.run(["python3", str(ROOT / "scripts/install.py"), "--prefix", str(prefix), "--uninstall"], check=True)
-    print("Installed symlink launcher starts and restores the real terminal")
+    print("Installed launcher exercises the demo and bundled tutorial, then restores the terminal")

@@ -17,9 +17,9 @@ def install(prefix):
     launcher.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=".eryx-", dir=destination.parent))
     try:
-        for name in ("src", "scripts"):
+        for name in ("src", "scripts", "examples", "docs"):
             shutil.copytree(source / name, temporary / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        for name in ("eryx", "README.md", "LICENSE"):
+        for name in ("eryx", "README.md", "LICENSE", "CONTRIBUTING.md"):
             shutil.copy2(source / name, temporary / name)
         (temporary / ".eryx-install").write_text("eryx-install-v1\n")
         temporary.rename(destination)
