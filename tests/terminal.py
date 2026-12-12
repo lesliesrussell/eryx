@@ -654,6 +654,14 @@ with tempfile.TemporaryDirectory(prefix="eryx-live-development-ui-") as temporar
         editor.wait_for_screen(lambda rows: any("[test]" in row for row in rows))
         editor.send(b"\x1bgn")
         editor.wait_for_screen(lambda rows: any("checks.ss" in row for row in rows))
+        for palette, foreground, background, mode_background in (
+            (b"eryx-light", b"33;23;21", b"246;234;209", b"243;68;44"),
+            (b"eryx-dark", b"246;234;209", b"27;24;22", b"255;214;94"),
+        ):
+            editor.command("load-theme")
+            editor.send(palette + b"\r")
+            editor.wait_for_raw(b"38;2;" + foreground + b";48;2;" + background + b"m")
+            editor.wait_for_raw(b"38;2;33;23;21;48;2;" + mode_background + b"m")
         editor.command("load-theme")
         editor.send(b"midnight\r")
         editor.wait_for_raw(b"38;2;216;222;233")
@@ -723,12 +731,12 @@ with tempfile.TemporaryDirectory(prefix="eryx-components-ui-") as temporary:
         editor.wait_for_screen(lambda rows: "unopened.ss" in rows[22])
         editor.command("browse-themes")
         editor.send(b"n")
-        editor.wait_for_raw(b"38;2;216;222;233")
+        editor.wait_for_raw(b"38;2;246;234;209;48;2;27;24;22m")
         editor.send(b"q")
         editor.command("browse-themes")
         editor.send(b"n")
-        editor.wait_for_screen(lambda rows: any("> midnight" in row for row in rows))
-        editor.send(b"\x1b<" + b"\x0e" * 7 + b"e")
+        editor.wait_for_screen(lambda rows: any("> eryx-dark" in row for row in rows))
+        editor.send(b"\x1b<" + b"\x0e" * 9 + b"e")
         editor.wait_for("default foreground")
         editor.send(b"#111111\r#222222\r")
         editor.wait_for_raw(b"38;2;17;17;17;48;2;34;34;34m")

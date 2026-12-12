@@ -807,8 +807,13 @@ followed by `C-h` lists its contextual bindings.
 
 ### Live color themes
 
-`M-x load-theme` selects `midnight`, `paper`, or `terminal` (the original terminal
-palette). `customize-face` changes a face's foreground and background using
+`M-x load-theme` selects `eryx-light`, `eryx-dark`, `midnight`, `paper`, or
+`terminal` (the original terminal palette). The two Eryx themes use the
+project website's paper, charcoal, vermilion, and gold. Try them in
+`M-x browse-themes`, or add `(load-theme! 'eryx-dark)` or
+`(load-theme! 'eryx-light)` to your init.
+
+`customize-face` changes a face's foreground and background using
 `#RRGGBB` or `default`. Changes repaint immediately, including cached syntax.
 Named faces cover default text/background, comments, strings, delimiters,
 numbers, keywords, selection, search, evaluation, errors, matching delimiters,
@@ -1184,3 +1189,5 @@ capabilities are still partial or missing; full parity is an ongoing effort.
 `just test-protocol` runs framing and regexp worker tests. `just test-lsp-real`
 optionally exercises an installed `clangd`; set `ERYX_TEST_CLANGD` to select its
 path. The normal `just test` does not require a language-server installation.
+
+The [project website guide](docs/GITHUB-PAGES.md) covers local preview and GitHub Pages publishing.

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3442c">
+  <meta name="description" content="Eryx is a live, open-source terminal editor built in Chez Scheme. Edit the editor itself without restarting.">
+  <meta property="og:title" content="Eryx — Change the editor while it runs">
+  <meta property="og:description" content="A live terminal editor built in Chez Scheme.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+  <title>Eryx — Change the editor while it runs</title>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead" id="top">
+    <a class="brand" href="#top" aria-label="Eryx home"><span aria-hidden="true">⟦</span> ERYX <span aria-hidden="true">⟧</span></a>
+    <nav aria-label="Main">
+      <a href="#workbench">Workbench</a>
+      <a href="#features">Features</a>
+      <a class="nav-cta" href="#install">Get Eryx <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-art" aria-hidden="true"></div>
+      <div class="hero-content">
+        <p class="label"><span class="signal" aria-hidden="true"></span> A live terminal editor</p>
+        <h1 id="hero-title">ERYX</h1>
+        <div class="hero-bottom">
+          <div class="hero-pitch">
+            <p class="hero-line">Change the editor<br><em>while it runs.</em></p>
+            <p class="hero-description">A terminal editor built in Chez Scheme. Write a command, evaluate it, and use it in the same session.</p>
+            <a class="button dark" href="#install">Get started <span aria-hidden="true">↘</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="hero-caption label"><span>Chez Scheme / Terminal</span><span>Open source · MIT</span></div>
+    </section>
+
+    <section class="workbench" id="workbench" aria-labelledby="workbench-title">
+      <div class="section-inner workbench-grid">
+        <div>
+          <p class="label section-label">The live workbench</p>
+          <h2 id="workbench-title">EDIT. EVAL.<br><em>Keep going.</em></h2>
+          <p class="lede">In Eryx, your code and your editor share the same Scheme runtime. A new definition can become a command as soon as you evaluate it.</p>
+          <p class="demo-note">Try the three steps in this walkthrough.</p>
+        </div>
+        <figure class="terminal">
+          <div class="terminal-bar"><span aria-hidden="true" class="terminal-dots">● ● ●</span><span>greeting.ss</span><span>ERYX</span></div>
+          <div class="demo-actions" role="group" aria-label="Walkthrough steps">
+            <button type="button" data-step="0" aria-pressed="true">1. Write</button>
+            <button type="button" data-step="1" aria-pressed="false">2. Evaluate</button>
+            <button type="button" data-step="2" aria-pressed="false">3. Run</button>
+          </div>
+          <pre class="terminal-code"><code><span class="comment">;; A command defined inside Eryx</span>
+<span class="parenthesis">(</span><span class="keyword">register-command!</span> <span class="string">"greet"</span>
+  <span class="string">"Say hello in the echo area."</span>
+  <span class="parenthesis">(</span><span class="keyword">lambda</span> <span class="parenthesis">()</span>
+    <span class="parenthesis">(</span>message! <span class="string">"Hello from Eryx."</span><span class="parenthesis">)))</span></code></pre>
+          <div class="terminal-mode"><span>greeting.ss</span><span>Scheme</span><span>5:32</span></div>
+          <div class="terminal-output" id="demo-output" aria-live="polite">Ready to evaluate greeting.ss.</div>
+          <figcaption>Illustrated walkthrough · Run it in Eryx with <kbd>M-x</kbd> <code>eval-buffer</code>, then <kbd>M-x</kbd> <code>greet</code>.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="features" id="features" aria-labelledby="features-title">
+      <div class="section-inner">
+        <div class="section-heading">
+          <p class="label section-label">What you can do</p>
+          <h2 id="features-title">MAKE IT <em>yours.</em></h2>
+        </div>
+        <div class="feature-grid">
+          <article>
+            <div class="feature-glyph" aria-hidden="true">(λ)</div>
+            <h3>Change the editor</h3>
+            <p>Redefine commands, keymaps, modes, and rendering from Scheme. Try a change in the running editor and keep your buffers.</p>
+          </article>
+          <article>
+            <div class="feature-glyph" aria-hidden="true">⌜↗⌟</div>
+            <h3>Work across files</h3>
+            <p>Navigate Scheme definitions, review a binding-aware rename, or connect a local language server for completion and diagnostics.</p>
+          </article>
+          <article>
+            <div class="feature-glyph" aria-hidden="true">▤</div>
+            <h3>Stay in the terminal</h3>
+            <p>Split windows, diff buffers, stage Git hunks, and run project jobs. Results open in ordinary buffers.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="install" id="install" aria-labelledby="install-title">
+      <div class="section-inner install-grid">
+        <div>
+          <p class="label section-label">Get started</p>
+          <h2 id="install-title">OPEN A <em>terminal.</em></h2>
+          <p class="lede">Eryx runs on macOS and Linux with Chez Scheme and a Unix terminal. Use Python 3 for background tools and ripgrep for project search.</p>
+          <a class="source-link" href="#quickstart" data-source>Quick start <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="install-code" id="quickstart">
+          <div class="install-bar"><span class="label">From a local checkout</span><button class="copy" type="button" data-copy="launch-code" hidden>Copy</button></div>
+          <pre><code id="launch-code">./eryx examples/development.ss</code></pre>
+          <p>In Eryx, press <kbd>M-x</kbd>, enter <code>eval-buffer</code>, and press <kbd>Return</kbd>. Use <kbd>C-h b</kbd> to see the key bindings.</p>
+          <details>
+            <summary>Install the launcher</summary>
+            <p>With <code>just</code> installed, run this from the checkout:</p>
+            <pre><code>just install</code></pre>
+            <p>The default launcher is <code>~/.local/bin/eryx</code>. Add <code>~/.local/bin</code> to your PATH to launch it anywhere.</p>
+          </details>
+          <span class="sr-only" id="copy-status" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="section-inner footer-inner">
+      <a class="brand" href="#top"><span aria-hidden="true">⟦</span> ERYX <span aria-hidden="true">⟧</span></a>
+      <p class="label">Open source under the MIT license.</p>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+</body>
+</html>
